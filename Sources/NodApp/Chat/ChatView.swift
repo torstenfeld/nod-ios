@@ -7,6 +7,11 @@ struct ChatView: View {
     @State private var voiceSheet = false
     @State private var loadingEarlier = false
     @State private var earlierError: String?
+    /// The bottom sentinel is on screen: only then does new content pull the list down.
+    @State private var atBottom = true
+    @State private var didInitialScroll = false
+    /// Set when the user sends: their own outbox entry always scrolls into view when it appears.
+    @State private var followOwn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let bottomID = "chat-bottom"
 
@@ -18,14 +23,16 @@ struct ChatView: View {
                         messages(bubbleWidth: geo.size.width * 0.8)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .modifier(BottomAnchor())
                     .onAppear { proxy.scrollTo(bottomID, anchor: .bottom) }
                     .onChange(of: arrivalKey) { _ in
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                            proxy.scrollTo(bottomID, anchor: .bottom)
-                        }
+                        // The first load always lands at the newest message; later arrivals only if the reader is there.
+                        if atBottom || !didInitialScroll || followOwn { scrollDown(proxy, animated: didInitialScroll) }
+                        followOwn = false
+                        if !model.snapshot.messages.isEmpty { didInitialScroll = true }
                     }
-                    .onChange(of: growthKey) { _ in proxy.scrollTo(bottomID, anchor: .bottom) }
+                    .onChange(of: growthKey) { _ in
+                        if atBottom { scrollDown(proxy, animated: false) }
+                    }
                     .onChange(of: model.snapshot.messages.first?.id) { _ in
                         guard let anchorId else { return }
                         proxy.scrollTo(anchorId, anchor: .top)
@@ -33,13 +40,16 @@ struct ChatView: View {
                     }
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color(.systemBackground))
             .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner(connection: model.connection) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Composer(
                     canSend: !model.snapshot.threadId.isEmpty,
                     working: model.snapshot.working,
-                    send: model.send(text:attachments:),
+                    send: { text, attachments in
+                        model.send(text: text, attachments: attachments)
+                        followOwn = true
+                    },
                     stop: model.stop,
                     voice: { voiceSheet = true })
             }
@@ -79,9 +89,8 @@ struct ChatView: View {
                     spacedFromPrevious: index > 0 && list[index - 1].role != message.role,
                     bubbleWidth: bubbleWidth,
                     serverURL: model.config?.baseURL,
-                    answerApproval: { approved in await model.answer(message, approved: approved) },
-                    choose: { ids in await model.choose(message, optionIds: ids) },
-                    loadArtifact: model.artifactData(id:))
+                    actions: actions)
+                .equatable()
                 .id(message.id)
             }
             ForEach(snapshot.pending, id: \.clientMessageId) { pending in
@@ -95,17 +104,33 @@ struct ChatView: View {
                 StreamingBubble(text: stream.text, bubbleWidth: bubbleWidth)
             }
             Color.clear.frame(height: 1).id(bottomID)
+                .onAppear { atBottom = true }
+                .onDisappear { atBottom = false }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
 
-    /// A new message or outbox entry: scroll with animation.
+    private var actions: ChatActions {
+        let model = model
+        return ChatActions(
+            answer: { await model.answer($0, approved: $1) },
+            choose: { await model.choose($0, optionIds: $1) },
+            loadArtifact: { try await model.artifactData(id: $0) })
+    }
+
+    private func scrollDown(_ proxy: ScrollViewProxy, animated: Bool) {
+        withAnimation(animated && !reduceMotion ? .easeOut(duration: 0.2) : nil) {
+            proxy.scrollTo(bottomID, anchor: .bottom)
+        }
+    }
+
+    /// A new message or outbox entry.
     private var arrivalKey: String {
         "\(model.snapshot.messages.last?.id ?? "")|\(model.snapshot.pending.count)"
     }
 
-    /// Streaming growth and the working line: follow without animation (one per delta).
+    /// Streaming growth and the working line: followed without animation (one per delta).
     private var growthKey: String {
         "\(model.snapshot.streaming.values.reduce(0) { $0 + $1.text.count })|\(model.snapshot.working)"
     }
@@ -119,17 +144,6 @@ struct ChatView: View {
             earlierError = await model.loadEarlier()
             if earlierError != nil { anchorId = nil }
             loadingEarlier = false
-        }
-    }
-}
-
-/// iOS 17 keeps the list pinned to the newest message by itself; iOS 16 relies on the ScrollViewReader.
-private struct BottomAnchor: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 17, *) {
-            content.defaultScrollAnchor(.bottom)
-        } else {
-            content
         }
     }
 }

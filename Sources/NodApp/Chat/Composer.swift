@@ -10,7 +10,8 @@ struct Composer: View {
     let canSend: Bool
     let working: Bool
     let send: (String, [PendingAttachment]) -> Void
-    let stop: () -> Void
+    /// Returns an error text, nil on success.
+    let stop: () async -> String?
     let voice: () -> Void
 
     @State private var draft = ""
@@ -18,7 +19,9 @@ struct Composer: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var showPhotos = false
     @State private var showFiles = false
-    @State private var attachError: String?
+    /// Attachment or stop error, shown above the field.
+    @State private var notice: String?
+    @State private var stopping = false
     @FocusState private var focused: Bool
 
     private var hasContent: Bool {
@@ -27,8 +30,8 @@ struct Composer: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            if !attachments.isEmpty || attachError != nil {
-                AttachmentChips(attachments: attachments, error: attachError, remove: remove)
+            if !attachments.isEmpty || notice != nil {
+                AttachmentChips(attachments: attachments, error: notice, remove: remove)
             }
             HStack(alignment: .bottom, spacing: 6) {
                 Menu {
@@ -60,6 +63,9 @@ struct Composer: View {
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item]) { result in
             if case .success(let url) = result { stageFile(url) }
         }
+        .onChange(of: working) { isWorking in
+            if !isWorking { stopping = false }
+        }
         .onChange(of: photoItem) { item in
             guard let item else { return }
             photoItem = nil
@@ -77,12 +83,18 @@ struct Composer: View {
             .disabled(!canSend)
             .accessibilityLabel("Senden")
         } else if working {
-            Button(action: stop) {
-                Image(systemName: "stop.circle.fill")
-                    .font(.title)
-                    .frame(width: 44, height: 44)
+            Button(action: stopNow) {
+                Group {
+                    if stopping {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "stop.circle.fill").font(.title)
+                    }
+                }
+                .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Nod stoppen")
+            .disabled(stopping)
+            .accessibilityLabel(stopping ? "Nod wird gestoppt" : "Nod stoppen")
         } else {
             Button(action: voice) {
                 Image(systemName: "mic.fill")
@@ -98,7 +110,20 @@ struct Composer: View {
         send(draft, attachments)
         draft = ""
         attachments = []
-        attachError = nil
+        notice = nil
+    }
+
+    /// The spinner stays until Nod reports it stopped working; a failed request shows its reason.
+    private func stopNow() {
+        guard !stopping else { return }
+        stopping = true
+        notice = nil
+        Task {
+            if let error = await stop() {
+                notice = "Stoppen fehlgeschlagen: \(error)"
+                stopping = false
+            }
+        }
     }
 
     private func remove(_ a: PendingAttachment) {
@@ -108,7 +133,7 @@ struct Composer: View {
 
     private func stagePhoto(_ item: PhotosPickerItem) async {
         guard let data = try? await item.loadTransferable(type: Data.self) else {
-            attachError = "Foto konnte nicht geladen werden"
+            notice = "Foto konnte nicht geladen werden"
             return
         }
         // HEIC is not universally readable on the server side; JPEG is.
@@ -120,7 +145,7 @@ struct Composer: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else {
-            attachError = "Datei konnte nicht gelesen werden"
+            notice = "Datei konnte nicht gelesen werden"
             return
         }
         let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
@@ -134,9 +159,9 @@ struct Composer: View {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
             attachments.append(PendingAttachment(fileName: name, mimeType: mimeType, localPath: file.path))
-            attachError = nil
+            notice = nil
         } catch {
-            attachError = "Anhang konnte nicht gespeichert werden"
+            notice = "Anhang konnte nicht gespeichert werden"
         }
     }
 
@@ -174,7 +199,7 @@ private struct AttachmentChips: View {
                             .accessibilityLabel("Anhang \(a.fileName) entfernen")
                         }
                         .padding(.leading, 10)
-                        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                        .background(Color(.secondarySystemBackground), in: Capsule())
                     }
                 }
             }

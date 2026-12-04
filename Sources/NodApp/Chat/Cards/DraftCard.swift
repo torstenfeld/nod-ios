@@ -32,7 +32,7 @@ struct DraftCard: View {
             ExpandableText(text: draft.body, lines: 8, expanded: $expanded)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
             ForEach(draft.attachments, id: \.self) { name in
                 Label(name, systemImage: "paperclip").font(.subheadline).lineLimit(1)
             }

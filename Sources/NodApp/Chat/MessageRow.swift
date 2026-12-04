@@ -1,17 +1,28 @@
 import NodKit
 import SwiftUI
 
+/// Server actions for rows and cards. Not part of a row's equality: same model, same behavior.
+struct ChatActions {
+    let answer: (Message, Bool) async -> ApprovalResult
+    let choose: (Message, [String]) async -> String?
+    let loadArtifact: (String) async throws -> Data
+}
+
 /// One server message: optional timestamp, the bubble, then approval card, rich card and answer choices.
-/// Gets values and closures only (no environment object), so a streaming delta does not re-render old rows.
-struct MessageRow: View {
+/// Equatable over its data (actions excluded) and used with `.equatable()`, so a streaming delta
+/// does not re-render or re-parse rows whose message did not change.
+struct MessageRow: View, Equatable {
     let message: Message
     let timestamp: String?
     let spacedFromPrevious: Bool
     let bubbleWidth: CGFloat
     let serverURL: URL?
-    let answerApproval: (Bool) async -> ApprovalResult
-    let choose: ([String]) async -> String?
-    let loadArtifact: (String) async throws -> Data
+    let actions: ChatActions
+
+    nonisolated static func == (a: MessageRow, b: MessageRow) -> Bool {
+        a.message == b.message && a.timestamp == b.timestamp && a.spacedFromPrevious == b.spacedFromPrevious
+            && a.bubbleWidth == b.bubbleWidth && a.serverURL == b.serverURL
+    }
 
     private var isUser: Bool { message.role == .user }
 
@@ -30,29 +41,29 @@ struct MessageRow: View {
                     .padding(.vertical, 6)
             }
             if !shownText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.attachments.isEmpty {
-                Bubble(isUser: isUser, maxWidth: bubbleWidth) {
+                Bubble(isUser: isUser, maxWidth: bubbleWidth, spoken: shownText) {
                     VStack(alignment: .leading, spacing: 6) {
                         if !shownText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             MarkdownText(shownText)
                         }
                         ForEach(message.attachments, id: \.id) { artifact in
-                            AttachmentView(artifact: artifact, loadArtifact: loadArtifact)
+                            AttachmentView(artifact: artifact, loadArtifact: actions.loadArtifact)
                         }
                     }
                 }
             }
             if let approval = message.approval {
-                ApprovalCard(approval: approval, answer: answerApproval)
+                ApprovalCard(approval: approval, answer: { await actions.answer(message, $0) })
             }
             if let presentation = message.presentation {
-                PresentationCard(presentation: presentation, serverURL: serverURL, loadArtifact: loadArtifact)
+                PresentationCard(presentation: presentation, serverURL: serverURL, loadArtifact: actions.loadArtifact)
             }
             if let choices = message.answerChoices {
                 AnswerChoicesView(
                     choices: choices,
                     live: message.answerChoicesPending == true || message.interaction?.status == .open,
                     selected: message.interaction?.selectedOptionIds ?? [],
-                    choose: choose)
+                    choose: { await actions.choose(message, $0) })
             }
         }
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
@@ -63,6 +74,8 @@ struct MessageRow: View {
 struct Bubble<Content: View>: View {
     let isUser: Bool
     let maxWidth: CGFloat
+    /// Read by VoiceOver after "Du:" / "Nod:".
+    var spoken: String = ""
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -72,10 +85,12 @@ struct Bubble<Content: View>: View {
             .foregroundStyle(isUser ? Color.white : Color.primary)
             .tint(isUser ? .white : .accentColor)
             .background(
-                isUser ? Color.accentColor : Color(.secondarySystemGroupedBackground),
+                isUser ? Color.accentColor : Color(.secondarySystemBackground),
                 in: RoundedRectangle(cornerRadius: 18))
             .frame(maxWidth: maxWidth, alignment: isUser ? .trailing : .leading)
             .textSelection(.enabled)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel((isUser ? "Du: " : "Nod: ") + String(MarkdownText.inline(spoken).characters))
     }
 }
 
@@ -116,7 +131,7 @@ struct PendingBubble: View {
                 }
                 .accessibilityLabel("Nicht gesendet – Optionen")
             }
-            Bubble(isUser: true, maxWidth: bubbleWidth) {
+            Bubble(isUser: true, maxWidth: bubbleWidth, spoken: "\(pending.text.isEmpty ? "Anhang" : pending.text), \(spokenStatus)") {
                 VStack(alignment: .trailing, spacing: 4) {
                     MarkdownText(pending.text.isEmpty ? "Anhang" : pending.text)
                     statusIcon
@@ -134,6 +149,14 @@ struct PendingBubble: View {
     private var reason: String {
         if case .failed(let r) = pending.status { return "Nicht gesendet: \(r)" }
         return ""
+    }
+
+    private var spokenStatus: String {
+        switch pending.status {
+        case .waiting: "wartet auf Verbindung"
+        case .sending: "wird gesendet"
+        case .failed: reason
+        }
     }
 
     @ViewBuilder private var statusIcon: some View {
@@ -157,7 +180,7 @@ struct StreamingBubble: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let visible = reduceMotion || Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-            Bubble(isUser: false, maxWidth: bubbleWidth) {
+            Bubble(isUser: false, maxWidth: bubbleWidth, spoken: text) {
                 MarkdownText(text, suffix: Text("▍").foregroundColor(visible ? .accentColor : .clear))
             }
         }

@@ -19,8 +19,13 @@ struct ArtifactImage: View {
     let alt: String
     let loadArtifact: (String) async throws -> Data
 
-    @State private var image: UIImage?
+    @State private var loaded: UIImage?
     @State private var failed = false
+
+    /// Rows are rebuilt while scrolling (LazyVStack); without a cache every image would load again.
+    private static let cache = NSCache<NSString, UIImage>()
+
+    private var image: UIImage? { loaded ?? Self.cache.object(forKey: artifactId as NSString) }
 
     var body: some View {
         Group {
@@ -43,8 +48,9 @@ struct ArtifactImage: View {
         .task(id: artifactId) {
             guard image == nil else { return }
             do {
-                image = UIImage(data: try await loadArtifact(artifactId))
-                failed = image == nil
+                loaded = UIImage(data: try await loadArtifact(artifactId))
+                if let loaded { Self.cache.setObject(loaded, forKey: artifactId as NSString) }
+                failed = loaded == nil
             } catch {
                 failed = true
             }

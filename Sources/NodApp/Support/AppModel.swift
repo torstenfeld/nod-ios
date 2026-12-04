@@ -27,6 +27,8 @@ final class AppModel: ObservableObject {
     private var approvals: ApprovalSender?
     private var loop: Task<Void, Never>?
     private var pendingRefresh: Task<Void, Never>?
+    /// Sends the outbox could not store: shown as failed entries, keeping their attachments for "Erneut senden".
+    private var unsaved: [(send: PendingSend, attachments: [PendingAttachment])] = []
 
     private static var outboxURL: URL { AppGroup.directory.appendingPathComponent("outbox.json") }
 
@@ -81,7 +83,9 @@ final class AppModel: ObservableObject {
 
     /// Unsent messages and their staged attachments must not reach another server or outlive a sign-out.
     private func wipeOutbox() async {
-        let staged = await outbox?.items.flatMap { $0.attachments.map(\.localPath) } ?? []
+        let staged = (await outbox?.items.flatMap { $0.attachments.map(\.localPath) } ?? [])
+            + unsaved.flatMap { $0.attachments.map(\.localPath) }
+        unsaved = []
         outbox = nil
         let fm = FileManager.default
         for path in staged { try? fm.removeItem(atPath: path) }
@@ -195,9 +199,10 @@ final class AppModel: ObservableObject {
             do {
                 try await outbox.enqueue(message, attachments: attachments)
             } catch {
-                snapshot.pending.append(PendingSend(
-                    clientMessageId: message.clientMessageId, text: text,
-                    status: .failed("Nicht gespeichert: \(error.localizedDescription)")))
+                let failed = PendingSend(clientMessageId: message.clientMessageId, text: text,
+                                         status: .failed("Nicht gespeichert: \(error.localizedDescription)"))
+                unsaved.append((failed, attachments))
+                snapshot.pending.append(failed)
                 return
             }
             await syncPending()
@@ -239,9 +244,11 @@ final class AppModel: ObservableObject {
         Task {
             guard let outbox, let item = await outbox.items.first(where: { $0.message.clientMessageId == pending.clientMessageId })
             else {
-                // Never reached the outbox ("Nicht gespeichert"): enqueue it again.
+                // Never reached the outbox ("Nicht gespeichert"): enqueue it again, with its attachments.
+                let attachments = unsaved.first { $0.send.clientMessageId == pending.clientMessageId }?.attachments ?? []
+                unsaved.removeAll { $0.send.clientMessageId == pending.clientMessageId }
                 snapshot.pending.removeAll { $0.clientMessageId == pending.clientMessageId }
-                return send(text: pending.text)
+                return send(text: pending.text, attachments: attachments)
             }
             try? await outbox.retry(id: item.id)
             await syncPending()
@@ -252,6 +259,10 @@ final class AppModel: ObservableObject {
     func discard(_ pending: PendingSend) {
         Task {
             snapshot.pending.removeAll { $0.clientMessageId == pending.clientMessageId }
+            for entry in unsaved where entry.send.clientMessageId == pending.clientMessageId {
+                for a in entry.attachments { try? FileManager.default.removeItem(atPath: a.localPath) }
+            }
+            unsaved.removeAll { $0.send.clientMessageId == pending.clientMessageId }
             guard let outbox, let item = await outbox.items.first(where: { $0.message.clientMessageId == pending.clientMessageId })
             else { return }
             try? await outbox.discard(id: item.id)
@@ -283,9 +294,15 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func stop() {
-        guard let client else { return }
-        Task { try? await client.stop() }
+    /// Returns an error text, nil on success.
+    func stop() async -> String? {
+        guard let client else { return "Nicht verbunden" }
+        do {
+            try await client.stop()
+            return nil
+        } catch {
+            return Self.describe(error)
+        }
     }
 
     private func flushOutbox() async {
@@ -299,6 +316,7 @@ final class AppModel: ObservableObject {
         let sends = await outbox.pendingSends
         let delivered = Set(snapshot.messages.map(\.id))
         snapshot.pending = sends.filter { !delivered.contains($0.clientMessageId.uuidString.lowercased()) }
+            + unsaved.map(\.send)
     }
 
     // MARK: Errors

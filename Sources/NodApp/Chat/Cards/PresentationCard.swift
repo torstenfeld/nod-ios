@@ -1,7 +1,7 @@
 import NodKit
 import SwiftUI
 
-/// Rich card under an assistant message. Same shape as the approval card, without tint.
+/// Rich card under an assistant message. Same shape as the approval card, without tint, gray like a Nod bubble.
 struct PresentationCard: View {
     let presentation: Presentation
     let serverURL: URL?
@@ -15,8 +15,8 @@ struct PresentationCard: View {
         case .schedule(let s): ScheduleListCard(schedule: s, serverURL: serverURL)
         case .scheduleRun(let r): ScheduleRunCardView(run: r, serverURL: serverURL)
         case .image(let i): ImageCardView(image: i, serverURL: serverURL, loadArtifact: loadArtifact)
-        case .unsupported(_, let title): FallbackCard(title: title, serverURL: serverURL)
-        case .unknown: FallbackCard(title: nil, serverURL: serverURL)
+        case .unsupported(_, let title): FallbackCard(title: title)
+        case .unknown: FallbackCard(title: nil)
         }
     }
 }
@@ -53,7 +53,7 @@ struct CardBox<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
