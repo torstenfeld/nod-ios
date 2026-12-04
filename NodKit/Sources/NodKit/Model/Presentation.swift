@@ -19,6 +19,8 @@ public struct Fact: Decodable, Equatable, Sendable {
 
 public struct Draft: Decodable, Equatable, Sendable {
     public var title: String
+    public var caption: String?
+    @LenientArray public var sources: [PresentationSource]
     public var status: String
     public var via: String?
     public var from: String?
@@ -44,6 +46,8 @@ public struct Facts: Decodable, Equatable, Sendable {
     }
 
     public var title: String
+    public var caption: String?
+    @LenientArray public var sources: [PresentationSource]
     public var status: StatusTag?
     public var reference: Fact?
     @LenientArray public var stats: [Stat]
@@ -73,6 +77,8 @@ public struct Items: Decodable, Equatable, Sendable {
     }
 
     public var title: String
+    public var caption: String?
+    @LenientArray public var sources: [PresentationSource]
     public var label: String?
     public var layout: String?
     public var ranked: Bool?
@@ -93,6 +99,8 @@ public struct ScheduleList: Decodable, Equatable, Sendable {
     }
 
     public var title: String
+    public var caption: String?
+    @LenientArray public var sources: [PresentationSource]
     @LenientArray public var items: [Entry]
     public var note: String?
 }
@@ -104,6 +112,8 @@ public struct ScheduleRunCard: Decodable, Equatable, Sendable {
     }
 
     public var title: String
+    public var caption: String?
+    @LenientArray public var sources: [PresentationSource]
     public var scheduleId: String
     public var revision: Int
     public var outcome: String
@@ -119,6 +129,8 @@ public struct ScheduleRunCard: Decodable, Equatable, Sendable {
 
 public struct ImageCard: Decodable, Equatable, Sendable {
     public var title: String
+    public var caption: String?
+    @LenientArray public var sources: [PresentationSource]
     public var artifactId: String
     public var alt: String
 }

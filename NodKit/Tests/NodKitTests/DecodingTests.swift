@@ -98,4 +98,11 @@ final class DecodingTests: XCTestCase {
         let json = #"{"id":"m","role":"assistant","text":"?","createdAt":"x","attachments":[],"answerChoicesPending":true}"#
         XCTAssertEqual(try decode(Message.self, Data(json.utf8)).answerChoicesPending, true)
     }
+
+    func testCardCaptionAndSourcesDecode() throws {
+        let json = #"{"type":"items","title":"T","caption":"C","sources":[{"label":"S","url":"https://x.example"},{"bad":1}],"items":[]}"#
+        guard case .items(let items) = try decode(Presentation.self, Data(json.utf8)) else { return XCTFail() }
+        XCTAssertEqual(items.caption, "C")
+        XCTAssertEqual(items.sources.map(\.label), ["S"])
+    }
 }
