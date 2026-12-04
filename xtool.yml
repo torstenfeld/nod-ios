@@ -1,0 +1,6 @@
+version: 1
+bundleID: de.torstenfeld.nodios
+product: NodApp
+infoPath: NodApp-Info.plist
+entitlementsPath: NodApp.entitlements
+iconPath: Resources/AppIcon.png

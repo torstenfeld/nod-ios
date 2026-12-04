@@ -4,3 +4,6 @@
 .env
 NodKit/.build/
 Fixtures/**/raw/
+/xtool/
+.swiftpm/
+.bsp/
