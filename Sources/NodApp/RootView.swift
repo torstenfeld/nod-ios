@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var voice = VoiceLaunch.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -17,9 +18,14 @@ struct RootView: View {
             }
         }
         .task { model.resume() }
+        // nodios://voice: Shortcuts "Open URL" for the Action Button (xtool builds carry no App Intents metadata).
+        .onOpenURL { url in
+            if url.scheme == "nodios", url.host == "voice", model.config != nil { voice.open = true }
+        }
         .onChange(of: scenePhase) { phase in
             // Only .background pauses: Face ID and Control Center make the scene .inactive.
-            if phase == .background { model.pause() }
+            // Voice mode keeps the connection so replies arrive with a locked screen.
+            if phase == .background && !model.voiceActive { model.pause() }
             if phase == .active { model.resume() }
         }
     }
@@ -36,6 +42,7 @@ struct RootView: View {
             MehrView()
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
         }
+        .sheet(isPresented: $voice.open) { VoiceView(model: model) }
     }
 }
 

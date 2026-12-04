@@ -21,6 +21,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var keychainLocked = false
     /// Bumped after every successful full refresh; Geplant reloads on change.
     @Published private(set) var scheduledRevision = 0
+    /// Voice mode runs: the connection stays up in the background so replies keep arriving.
+    @Published var voiceActive = false
 
     private var client: NodClient?
     private var outbox: Outbox?
@@ -191,9 +193,11 @@ final class AppModel: ObservableObject {
 
     // MARK: Actions
 
-    func send(text: String, attachments: [PendingAttachment] = []) {
+    /// Returns the clientMessageId (the stored message's id, lowercased), nil when nothing was queued.
+    @discardableResult
+    func send(text: String, attachments: [PendingAttachment] = []) -> UUID? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let outbox, !snapshot.threadId.isEmpty, !text.isEmpty || !attachments.isEmpty else { return }
+        guard let outbox, !snapshot.threadId.isEmpty, !text.isEmpty || !attachments.isEmpty else { return nil }
         let message = OutgoingMessage(threadId: snapshot.threadId, text: text)
         Task {
             do {
@@ -208,6 +212,7 @@ final class AppModel: ObservableObject {
             await syncPending()
             await flushOutbox()
         }
+        return message.clientMessageId
     }
 
     func answer(_ message: Message, approved: Bool) async -> ApprovalResult {
@@ -248,7 +253,8 @@ final class AppModel: ObservableObject {
                 let attachments = unsaved.first { $0.send.clientMessageId == pending.clientMessageId }?.attachments ?? []
                 unsaved.removeAll { $0.send.clientMessageId == pending.clientMessageId }
                 snapshot.pending.removeAll { $0.clientMessageId == pending.clientMessageId }
-                return send(text: pending.text, attachments: attachments)
+                send(text: pending.text, attachments: attachments)
+                return
             }
             try? await outbox.retry(id: item.id)
             await syncPending()

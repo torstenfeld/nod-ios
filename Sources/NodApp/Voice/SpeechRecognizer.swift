@@ -1,0 +1,188 @@
+import AVFoundation
+import Speech
+
+/// On-device German recognition. The audio engine runs for the whole voice mode (that keeps the app alive with a
+/// locked screen); a recognition session only consumes its buffers between `startSession` and `stopSession`.
+@MainActor
+final class SpeechRecognizer {
+    enum Event { case partial(String), final(String), broken }
+
+    var onEvent: (Event) -> Void = { _ in }
+    var onLevel: (Float) -> Void = { _ in }
+
+    private static let locale = Locale(identifier: "de-DE")
+    private let recognizer = SFSpeechRecognizer(locale: SpeechRecognizer.locale)
+    private let engine = AVAudioEngine()
+    private let box = RequestBox()
+    private var task: SFSpeechRecognitionTask?
+    private var generation = 0
+    private var startedAt = Date()
+    private var quickFailures = 0
+    private var engineObserver: NSObjectProtocol?
+
+    /// A German note when on-device recognition is not possible. There is deliberately no server fallback.
+    static func unavailableReason() -> String? {
+        guard let r = SFSpeechRecognizer(locale: locale) else {
+            return "Deutsche Spracherkennung gibt es auf diesem iPhone nicht."
+        }
+        guard r.supportsOnDeviceRecognition else {
+            return "Deutsche Spracherkennung auf dem Gerät ist nicht geladen. Schalte unter Einstellungen › Allgemein › "
+                + "Tastatur die Diktierfunktion mit Deutsch ein, dann lädt iOS sie. Nod iOS schickt deine Stimme nicht an Apple-Server."
+        }
+        return nil
+    }
+
+    /// Returns a German note when speech recognition or the microphone is not allowed.
+    nonisolated static func requestPermissions() async -> String? {
+        let speech = await withCheckedContinuation { c in
+            SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) }
+        }
+        guard speech == .authorized else {
+            return "Spracherkennung ist nicht erlaubt. Erlaube sie in den Einstellungen für Nod iOS."
+        }
+        let mic: Bool
+        if #available(iOS 17, *) {
+            mic = await AVAudioApplication.requestRecordPermission()
+        } else {
+            mic = await withCheckedContinuation { c in
+                AVAudioSession.sharedInstance().requestRecordPermission { c.resume(returning: $0) }
+            }
+        }
+        return mic ? nil : "Das Mikrofon ist nicht erlaubt. Erlaube es in den Einstellungen für Nod iOS."
+    }
+
+    func startEngine() throws {
+        let input = engine.inputNode
+        // Read fresh each time: a Bluetooth route change alters the format, and a stale tap format crashes.
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError("Kein Mikrofon verfügbar") }
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.tap(box: box, owner: self))
+        engine.prepare()
+        try engine.start()
+        if engineObserver == nil {
+            engineObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restartEngine() }
+            }
+        }
+    }
+
+    func stopEngine() {
+        stopSession()
+        if let engineObserver { NotificationCenter.default.removeObserver(engineObserver) }
+        engineObserver = nil
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+    }
+
+    /// Always ends the previous session first (VoiceLoop restarts the recognizer on a blank final).
+    func startSession() {
+        stopSession()
+        guard let recognizer else { return onEvent(.broken) }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        request.requiresOnDeviceRecognition = true
+        request.taskHint = .dictation
+        request.addsPunctuation = true
+        startedAt = Date()
+        box.set(request)
+        task = recognizer.recognitionTask(with: request, resultHandler: Self.handler(owner: self, generation: generation))
+    }
+
+    func stopSession() {
+        generation += 1
+        box.set(nil)?.endAudio()
+        task?.cancel()
+        task = nil
+    }
+
+    var sessionAge: TimeInterval { task == nil ? 0 : Date().timeIntervalSince(startedAt) }
+
+    private func receive(generation: Int, text: String?, isFinal: Bool, failed: Bool) {
+        guard generation == self.generation else { return }
+        guard isFinal || failed else {
+            if let text { onEvent(.partial(text)) }
+            return
+        }
+        task = nil
+        box.set(nil)
+        if failed, !isFinal, Date().timeIntervalSince(startedAt) < 1 {
+            quickFailures += 1
+            if quickFailures >= 3 { return onEvent(.broken) }
+        } else {
+            quickFailures = 0
+        }
+        // An error ends the session like a final; VoiceLoop sends the last partial or restarts.
+        onEvent(.final(isFinal ? text ?? "" : ""))
+    }
+
+    private func restartEngine() {
+        let listening = task != nil
+        engine.stop()
+        do {
+            try startEngine()
+            if listening { startSession() }
+        } catch {
+            onEvent(.broken)
+        }
+    }
+
+    private func level(_ value: Float) { onLevel(value) }
+
+    // Built outside the main actor: these run on audio and recognizer threads.
+    nonisolated private static func tap(box: RequestBox, owner: SpeechRecognizer) -> AVAudioNodeTapBlock {
+        { [weak owner] buffer, _ in
+            guard box.append(buffer), let samples = buffer.floatChannelData?[0] else { return }
+            let n = Int(buffer.frameLength)
+            guard n > 0 else { return }
+            var sum: Float = 0
+            for i in 0..<n { sum += samples[i] * samples[i] }
+            let db = 20 * log10(max(sqrt(sum / Float(n)), 1e-6))
+            let value = min(1, max(0, (db + 50) / 50))
+            Task { @MainActor in owner?.level(value) }
+        }
+    }
+
+    nonisolated private static func handler(owner: SpeechRecognizer, generation: Int)
+        -> @Sendable (SFSpeechRecognitionResult?, Error?) -> Void {
+        { [weak owner] result, error in
+            let text = result?.bestTranscription.formattedString
+            let isFinal = result?.isFinal ?? false
+            let failed = error != nil
+            Task { @MainActor in owner?.receive(generation: generation, text: text, isFinal: isFinal, failed: failed) }
+        }
+    }
+}
+
+/// The current request, shared with the audio thread.
+private final class RequestBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var buffers = 0
+
+    @discardableResult
+    func set(_ r: SFSpeechAudioBufferRecognitionRequest?) -> SFSpeechAudioBufferRecognitionRequest? {
+        lock.withLock {
+            let old = request
+            request = r
+            return old
+        }
+    }
+
+    /// Feeds the buffer; returns true for every 4th one (level updates ~12 per second).
+    func append(_ buffer: AVAudioPCMBuffer) -> Bool {
+        lock.withLock {
+            request?.append(buffer)
+            buffers += 1
+            return buffers % 4 == 0
+        }
+    }
+}
+
+struct VoiceError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}

@@ -6,6 +6,24 @@
     <string>de</string>
     <key>CFBundleDisplayName</key>
     <string>Nod iOS</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>de.torstenfeld.nodios</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>nodios</string>
+            </array>
+        </dict>
+    </array>
+    <key>INAlternativeAppNames</key>
+    <array>
+        <dict>
+            <key>INAlternativeAppName</key>
+            <string>Nod</string>
+        </dict>
+    </array>
     <key>CFBundleShortVersionString</key>
     <string>0.1.0</string>
     <key>CFBundleVersion</key>

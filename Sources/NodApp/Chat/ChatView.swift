@@ -4,7 +4,6 @@ import SwiftUI
 struct ChatView: View {
     @EnvironmentObject private var model: AppModel
     @State private var anchorId: String?
-    @State private var voiceSheet = false
     @State private var loadingEarlier = false
     @State private var earlierError: String?
     /// The bottom sentinel is on screen: only then does new content pull the list down.
@@ -51,7 +50,7 @@ struct ChatView: View {
                         followOwn = true
                     },
                     stop: model.stop,
-                    voice: { voiceSheet = true })
+                    voice: { VoiceLaunch.shared.open = true })
             }
             .navigationTitle("Chat")
             .navigationBarTitleDisplayMode(.inline)
@@ -59,7 +58,6 @@ struct ChatView: View {
                 guard let safe = SafeLink.resolve(url, base: model.config?.baseURL) else { return .discarded }
                 return .systemAction(safe)
             })
-            .sheet(isPresented: $voiceSheet) { VoicePlaceholder() }
         }
     }
 
@@ -185,20 +183,5 @@ private struct WorkingLine: View {
         .padding(.leading, 4)
         .padding(.top, 6)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// shortcut: Task 10 replaces this with the voice mode.
-private struct VoicePlaceholder: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "mic.fill").font(.largeTitle).foregroundStyle(.tint)
-            Text("Sprachmodus folgt").font(.title3)
-            Button("Schließen") { dismiss() }.buttonStyle(.bordered)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
     }
 }

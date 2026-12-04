@@ -5,7 +5,7 @@ import SwiftUI
 struct SpeechSettingsView: View {
     @AppStorage("voice.identifier") private var identifier = ""
     @AppStorage("voice.rate") private var rate = Double(AVSpeechUtteranceDefaultSpeechRate)
-    @AppStorage("voice.readAloud") private var readAloud = false
+    @AppStorage("voice.readAloud") private var readAloud = true
     @AppStorage("voice.silence") private var silence = 1.2
 
     private let voices = AVSpeechSynthesisVoice.speechVoices()
