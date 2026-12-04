@@ -1,5 +1,37 @@
+import LocalAuthentication
 import NodKit
 import SwiftUI
+
+/// Face ID / passcode before the vault page loads.
+struct VaultGate: View {
+    @State private var unlocked = false
+    @State private var error: String?
+
+    var body: some View {
+        if unlocked {
+            NodWebScreen(path: "/vault", title: "Vault")
+        } else {
+            VStack(spacing: 16) {
+                Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(.secondary)
+                Text(error ?? "Vault ist gesperrt").font(.body).foregroundStyle(.secondary)
+                Button("Entsperren") { Task { await unlock() } }.buttonStyle(.borderedProminent)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Vault")
+            .navigationBarTitleDisplayMode(.inline)
+            .task { await unlock() }
+        }
+    }
+
+    private func unlock() async {
+        do {
+            unlocked = try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Vault öffnen")
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
 
 struct MehrView: View {
     @EnvironmentObject private var model: AppModel
@@ -8,6 +40,19 @@ struct MehrView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    NavigationLink { NodWebScreen(path: "/channels", title: "Channels") } label: { Label("Channels", systemImage: "paperplane") }
+                    NavigationLink { NodWebScreen(path: "/usage", title: "Usage") } label: { Label("Usage", systemImage: "gauge") }
+                    NavigationLink { VaultGate() } label: {
+                        HStack {
+                            Label("Vault", systemImage: "lock.shield")
+                            Spacer()
+                            Image(systemName: "lock").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Face ID nötig")
+                        }
+                    }
+                    NavigationLink { NodWebScreen(path: "/memory", title: "Memory") } label: { Label("Memory", systemImage: "brain") }
+                    NavigationLink { NodWebScreen(path: "/privacy", title: "Privacy") } label: { Label("Privacy", systemImage: "hand.raised") }
+                }
                 Section("Einstellungen") {
                     LabeledContent("Server", value: model.config?.baseURL.absoluteString ?? "–")
                     NavigationLink("Token") { SettingsView() }
@@ -15,6 +60,8 @@ struct MehrView: View {
                 }
                 Section("Info") {
                     LabeledContent("App-Version", value: Self.appVersion)
+                    // /api/configuration exposes no version field (see fixture), so the server version is unknown.
+                    LabeledContent("Server-Version", value: "unbekannt")
                     LabeledContent("Getestet mit", value: NodKit.pinnedServerVersion)
                 }
             }

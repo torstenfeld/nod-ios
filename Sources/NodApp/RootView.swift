@@ -29,9 +29,9 @@ struct RootView: View {
             ChatView()
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
                 .badge(model.snapshot.pendingApprovals.count)
-            NavigationStack { PlaceholderText("Geplant folgt.").navigationTitle("Geplant") }
+            GeplantView()
                 .tabItem { Label("Geplant", systemImage: "calendar.badge.clock") }
-            NavigationStack { PlaceholderText("Apps folgt.").navigationTitle("Apps") }
+            NavigationStack { NodWebScreen(path: "/apps", title: "Apps") }
                 .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
             MehrView()
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }

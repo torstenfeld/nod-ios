@@ -19,6 +19,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var reauthNotice: String?
     /// Keychain not readable yet (before first unlock): retried in `resume()`.
     @Published private(set) var keychainLocked = false
+    /// Bumped after every successful full refresh; Geplant reloads on change.
+    @Published private(set) var scheduledRevision = 0
 
     private var client: NodClient?
     private var outbox: Outbox?
@@ -173,6 +175,14 @@ final class AppModel: ObservableObject {
         // Earlier pages survive the refresh; then `hasEarlier` comes from the last loaded page, not the state.
         if snapshot.messages.first?.id == state.messages.first?.id { hasEarlier = state.hasEarlierMessages }
         await syncPending()
+        scheduledRevision += 1
+    }
+
+    func loadScheduled() async throws -> (tasks: [NodTask], schedules: [Schedule]) {
+        guard let client else { throw NodError.unauthorized }
+        async let tasks = client.tasks()
+        async let schedules = client.schedules()
+        return try await (tasks, schedules)
     }
 
     // MARK: Actions

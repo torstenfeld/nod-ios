@@ -1,0 +1,116 @@
+import NodKit
+import SwiftUI
+import WebKit
+
+/// Hides Nod's own navigation (the tab bar replaces it): `.sidebar` also holds the mobile top bar; `.desktop-toolbar` is desktop only.
+private let hideChromeCSS = """
+.sidebar, .desktop-toolbar, .mobile-top-bar { display: none !important; }
+.app-shell { flex-direction: column !important; }
+"""
+
+/// Embedded Nod page. The access cookie (HttpOnly) is fetched with the token and put into the persistent WKWebView store.
+struct NodWebView: UIViewRepresentable {
+    let config: ServerConfig
+    let path: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(config: config, path: path) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let content = WKUserContentController()
+        let js = "var s=document.createElement('style');s.textContent=`\(hideChromeCSS)`;(document.head||document.documentElement).appendChild(s);"
+        content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        let web = WKWebViewConfiguration()
+        web.userContentController = content
+        web.websiteDataStore = .default()
+        let view = WKWebView(frame: .zero, configuration: web)
+        view.navigationDelegate = context.coordinator
+        view.uiDelegate = context.coordinator
+        let refresh = UIRefreshControl()
+        refresh.addTarget(context.coordinator, action: #selector(Coordinator.reload), for: .valueChanged)
+        view.scrollView.refreshControl = refresh
+        context.coordinator.webView = view
+        context.coordinator.start()
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
+
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        let config: ServerConfig
+        let path: String
+        weak var webView: WKWebView?
+        private let auth = WebAuth()
+
+        init(config: ServerConfig, path: String) {
+            self.config = config
+            self.path = path
+        }
+
+        func start() {
+            Task {
+                do {
+                    try await storeAccessCookie()
+                    webView?.load(URLRequest(url: config.baseURL.appendingPathComponent(path)))
+                } catch {
+                    let text = AppModel.describe(error)
+                    webView?.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:17px -apple-system;padding:24px;color:gray'>\(text.replacingOccurrences(of: "<", with: "&lt;"))", baseURL: nil)
+                }
+            }
+        }
+
+        private func storeAccessCookie() async throws {
+            let request = try NodClient(config: config).accessRequest()
+            let (_, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+            guard let http = response as? HTTPURLResponse, let url = request.url else { throw NodError.unreachable("Antwort ungültig") }
+            guard (200..<300).contains(http.statusCode) else { throw http.statusCode == 401 ? NodError.unauthorized : NodError.http(status: http.statusCode, reason: "Zugang abgelehnt") }
+            let fields = http.allHeaderFields.reduce(into: [String: String]()) { if let k = $1.key as? String, let v = $1.value as? String { $0[k] = v } }
+            let store = WKWebsiteDataStore.default().httpCookieStore
+            for cookie in HTTPCookie.cookies(withResponseHeaderFields: fields, for: url) { await store.setCookie(cookie) }
+        }
+
+        @objc func reload() { webView?.reload() }
+
+        private func isNod(_ url: URL) -> Bool {
+            guard let base = config.baseURL.host else { return false }
+            return url.host?.lowercased() == base.lowercased() && url.port == config.baseURL.port
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+            guard let url = action.request.url, action.targetFrame?.isMainFrame ?? true else { return .allow }
+            if isNod(url) || ["about", "blob", "data"].contains(url.scheme?.lowercased() ?? "") { return .allow }
+            auth.open(url) { [weak self] in self?.webView?.reload() }
+            return .cancel
+        }
+
+        // target=_blank / window.open
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            guard let url = action.request.url else { return nil }
+            if isNod(url) { webView.load(action.request) } else { auth.open(url) { [weak self] in self?.webView?.reload() } }
+            return nil
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { webView.scrollView.refreshControl?.endRefreshing() }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { webView.scrollView.refreshControl?.endRefreshing() }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { webView.scrollView.refreshControl?.endRefreshing() }
+    }
+}
+
+struct NodWebScreen: View {
+    @EnvironmentObject private var model: AppModel
+    let path: String
+    let title: String
+
+    var body: some View {
+        Group {
+            if let config = model.config {
+                NodWebView(config: config, path: path)
+            } else {
+                PlaceholderText("Nicht verbunden.")
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
