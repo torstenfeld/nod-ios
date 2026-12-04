@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import NodKit
+import os
 import UIKit
 
 /// Drives `VoiceLoop`: recognizer, silence timer, sending via the outbox, reply watching and speech.
@@ -12,7 +13,9 @@ final class VoiceController: ObservableObject {
     static let offlineNote = "Offline – ich sende später"
     static let noReplyNote = "Nod antwortet nicht – die Nachricht ist angekommen"
     /// `failed` reasons spoken and shown as they are, without VoiceLoop's "Nicht gesendet:" prefix.
-    static let plainNotes: Set<String> = [offlineNote, noReplyNote]
+    static let lostNote = "Verbindung weg – die Antwort kommt in den Chat"
+    static let plainNotes: Set<String> = [offlineNote, noReplyNote, lostNote]
+    private static let log = Logger(subsystem: "de.torstenfeld.nodios", category: "voice")
     private static let sendTimeout: TimeInterval = 90
     /// Restart an idle recognizer before Apple's ~1 min task limit.
     private static let sessionLimit: TimeInterval = 50
@@ -54,6 +57,9 @@ final class VoiceController: ObservableObject {
     private var timer: Timer?
     private var watch: AnyCancellable?
     private var observers: [NSObjectProtocol] = []
+    /// Start listening once the spoken notice (not a VoiceLoop speak) has finished.
+    private var listenAfterNote = false
+    private var noteAt = Date()
 
     init(model: AppModel, autostart: Bool) {
         self.model = model
@@ -81,6 +87,7 @@ final class VoiceController: ObservableObject {
         if let denied = await SpeechRecognizer.requestPermissions() { return show(denied, settings: true) }
         guard !ended else { return }
         if let reason = SpeechRecognizer.unavailableReason() { return show(reason, settings: true) }
+        recognizer.voiceProcessing = UserDefaults.standard.object(forKey: "voice.echoCancellation") as? Bool ?? true
         guard await startAudio(), !ended else {
             if !ended { show("Das Mikrofon startet nicht. Tippe auf den Knopf, um es erneut zu versuchen.") }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -91,8 +98,13 @@ final class VoiceController: ObservableObject {
         recognizer.onEvent = { [weak self] in self?.recognized($0) }
         recognizer.onLevel = { [weak self] in self?.level = $0 }
         speaker.onFinish = { [weak self] in
-            self?.speechEndedAt = Date()
-            self?.feed(.speechFinished)
+            guard let self else { return }
+            self.speechEndedAt = Date()
+            if self.listenAfterNote {
+                self.listenAfterNote = false
+                if self.isListening { self.startRecognizer() }
+            }
+            self.feed(.speechFinished)
         }
         watch = model.$snapshot.sink { [weak self] s in self?.check(s) }
         timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
@@ -300,6 +312,9 @@ final class VoiceController: ObservableObject {
             feed(.silence(.milliseconds(Int(now.timeIntervalSince(lastPartialAt) * 1000))))
         case .listening where recognizer.sessionAge > Self.sessionLimit:
             startRecognizer()
+        case .listening where listenAfterNote && now.timeIntervalSince(noteAt) > Self.speakerWatchdog:
+            listenAfterNote = false
+            startRecognizer()
         case .sending, .waiting:
             checkConnection(now)
             check(model.snapshot)
@@ -322,13 +337,15 @@ final class VoiceController: ObservableObject {
         }
     }
 
-    /// Offline for a few seconds while sending or waiting: say so and listen again; the message stays queued.
+    /// Offline for a few seconds while sending or waiting: say so and listen again. A queued message goes out
+    /// later; a delivered one gets its reply in the chat.
     private func checkConnection(_ now: Date) {
         guard case .offline = model.connection else { offlineSince = nil; return }
         let since = offlineSince ?? now
         offlineSince = since
         if now.timeIntervalSince(since) >= Self.offlineGrace {
             offlineSince = nil
+            if case .waiting = state { return feed(.sendFailed(Self.lostNote)) }
             feed(.sendFailed(Self.offlineNote))
         }
     }
@@ -349,17 +366,31 @@ final class VoiceController: ObservableObject {
             halt("Die Spracherkennung startet nicht. Tippe auf den Knopf, um es erneut zu versuchen.")
         case .engineLost:
             Task { await recoverEngine() }
+        case .deaf:
+            guard recognizer.voiceProcessing else { return }
+            recognizer.voiceProcessing = false
+            Self.log.notice("Echo cancellation off: two sessions heard sound but no words")
+            Task {
+                await recoverEngine(listen: false)
+                guard isListening else { return }
+                listenAfterNote = true
+                noteAt = Date()
+                speaker.speak("Echo-Unterdrückung aus")
+            }
         }
     }
 
-    /// The engine stopped on its own (route change, Bluetooth): restart it and the session if one was listening.
-    private func recoverEngine() async {
+    /// The engine stopped on its own (route change, Bluetooth): what was heard is sent, then the engine restarts,
+    /// with the session if one was listening.
+    private func recoverEngine(listen: Bool = true) async {
         guard running, !recovering else { return }
         recovering = true
         defer { recovering = false }
+        if case .hearing(let partial) = state { feed(.final(partial)) }
         recognizer.stopEngine()
         if await startAudio() {
-            if isListening { startRecognizer() }
+            notice = nil
+            if listen, isListening { startRecognizer() }
         } else {
             halt("Das Mikrofon ist ausgefallen. Tippe auf den Knopf, um es erneut zu versuchen.")
         }
@@ -382,6 +413,7 @@ final class VoiceController: ObservableObject {
             guard await startAudio() else {
                 return halt("Nach der Unterbrechung startet das Mikrofon nicht. Tippe auf den Knopf.")
             }
+            notice = nil
             feed(.start)
         }
     }
@@ -398,6 +430,7 @@ final class VoiceController: ObservableObject {
             guard await startAudio() else {
                 return halt("Die Audio-Dienste wurden neu gestartet, das Mikrofon startet nicht. Tippe auf den Knopf.")
             }
+            notice = nil
             feed(.start)
         }
     }

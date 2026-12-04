@@ -1,4 +1,5 @@
 import AVFoundation
+import NodKit
 import Speech
 
 /// On-device German recognition. The audio engine runs for the whole voice mode (that keeps the app alive with a
@@ -6,7 +7,8 @@ import Speech
 @MainActor
 final class SpeechRecognizer {
     /// `engineLost`: the engine stopped by itself (route or configuration change); the controller restarts it.
-    enum Event { case partial(String), final(String), broken, engineLost }
+    /// `deaf`: two sessions heard sound but no words; voice processing is the suspect.
+    enum Event { case partial(String), final(String), broken, engineLost, deaf }
 
     var onEvent: (Event) -> Void = { _ in }
     var onLevel: (Float) -> Void = { _ in }
@@ -20,6 +22,11 @@ final class SpeechRecognizer {
     private var startedAt = Date()
     private var quickFailures = 0
     private var engineObserver: NSObjectProtocol?
+    /// Echo cancellation (`voice.echoCancellation`); the controller turns it off when sessions stay deaf.
+    var voiceProcessing = true
+    private var deaf = DeafSessions()
+    private var loudTicks = 0
+    private var heardWords = false
 
     /// A German note when on-device recognition is not possible. There is deliberately no server fallback.
     static func unavailableReason() -> String? {
@@ -55,8 +62,8 @@ final class SpeechRecognizer {
     /// Starts with voice processing (echo cancellation against the spoken reply); without it if that fails.
     func startEngine() throws {
         do {
-            try start(voiceProcessing: true)
-        } catch {
+            try start(voiceProcessing: voiceProcessing)
+        } catch where voiceProcessing {
             engine.stop()
             try start(voiceProcessing: false)
         }
@@ -112,11 +119,14 @@ final class SpeechRecognizer {
         request.taskHint = .dictation
         request.addsPunctuation = true
         startedAt = Date()
+        loudTicks = 0
+        heardWords = false
         box.set(request)
         task = recognizer.recognitionTask(with: request, resultHandler: Self.handler(owner: self, generation: generation))
     }
 
     func stopSession() {
+        if task != nil { sessionEnded() }
         generation += 1
         box.set(nil)?.endAudio()
         task?.cancel()
@@ -129,9 +139,14 @@ final class SpeechRecognizer {
         guard generation == self.generation else { return }
         guard isFinal || failed else {
             // The first half second can still carry the tail of the spoken reply.
-            if let text, Date().timeIntervalSince(startedAt) >= 0.5 { onEvent(.partial(text)) }
+            if let text, Date().timeIntervalSince(startedAt) >= 0.5 {
+                heardWords = true
+                onEvent(.partial(text))
+            }
             return
         }
+        if isFinal, !(text ?? "").isEmpty { heardWords = true }
+        sessionEnded()
         task = nil
         box.set(nil)
         if failed, !isFinal, Date().timeIntervalSince(startedAt) < 1 {
@@ -146,7 +161,16 @@ final class SpeechRecognizer {
 
     /// Only while a session listens, so the ring does not follow the spoken reply.
     private func level(_ value: Float) {
-        if task != nil { onLevel(value) }
+        guard task != nil else { return }
+        if value > 0.4 { loudTicks += 1 }  // above about -30 dB: the mic hears something
+        onLevel(value)
+    }
+
+    private func sessionEnded() {
+        let duration = Date().timeIntervalSince(startedAt)
+        if deaf.sessionEnded(duration: duration, loudTicks: loudTicks, heardWords: heardWords), voiceProcessing {
+            Task { @MainActor in self.onEvent(.deaf) }
+        }
     }
 
     // Built outside the main actor: these run on audio and recognizer threads.
