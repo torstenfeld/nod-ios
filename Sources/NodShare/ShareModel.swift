@@ -20,7 +20,7 @@ final class ShareModel: ObservableObject {
 
     // Same default as AppModel.defaultURL in the app.
     static let defaultURL = "https://nod.example.ts.net"
-    static let maxPDFBytes = 30 * 1024 * 1024
+    static let maxPDFBytes = 20 * 1024 * 1024
 
     @Published private(set) var phase = Phase.loading
     @Published var comment = ""
@@ -37,7 +37,7 @@ final class ShareModel: ObservableObject {
     private let finish: (Bool) -> Void
     private var task: Task<Void, Never>?
     private var uploadedIds: [String]?
-    private var attempt: (text: String, id: UUID)?
+    private var attempt: (text: String, id: UUID, tried: Bool)?
     private var skipped = false
 
     init(items: [NSExtensionItem], finish: @escaping (Bool) -> Void) {
@@ -68,8 +68,10 @@ final class ShareModel: ObservableObject {
         guard canSend else { return }
         phase = .sending
         let text = messageText
-        if attempt?.text != text { attempt = (text, UUID()) }
+        if attempt?.text != text { attempt = (text, UUID(), false) }
         let clientMessageId = attempt!.id
+        let isRetry = attempt!.tried
+        attempt!.tried = true
         task = Task {
             do {
                 let config = try currentConfig()
@@ -85,7 +87,10 @@ final class ShareModel: ObservableObject {
                     clientMessageId: clientMessageId, threadId: "", text: text, attachmentIds: uploadedIds ?? []))
                 if needsSetup { try? ShareKeychain.save(config) }
                 finish(true)
-            } catch is CancellationError {
+            } catch NodError.conflict(_, let reason) where isRetry && reason.contains("already in use") {
+                // Same id, same text and attachments: the earlier attempt reached the server (thread.ts messageIdInUse).
+                finish(true)
+            } catch where Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
             } catch NodError.unauthorized {
                 ShareKeychain.delete()
                 needsSetup = true
@@ -111,7 +116,9 @@ final class ShareModel: ObservableObject {
         title = items.lazy.compactMap { ($0.attributedTitle ?? $0.attributedContentText)?.string }
             .first { !$0.isEmpty }
         for provider in items.flatMap({ $0.attachments ?? [] }) {
-            do { try await read(provider) } catch { problem = "Inhalt konnte nicht gelesen werden: \(error.localizedDescription)" }
+            do { try await read(provider) }
+            catch let e as ShareError { problem = e.message }
+            catch { problem = "Inhalt konnte nicht gelesen werden: \(error.localizedDescription)" }
             if Task.isCancelled { return }
         }
         if problem == nil, url == nil, text == nil, files.isEmpty {
@@ -123,11 +130,7 @@ final class ShareModel: ObservableObject {
     private func read(_ p: NSItemProvider) async throws {
         if let type = p.registeredTypeIdentifiers.compactMap(UTType.init).first(where: { $0.conforms(to: .image) }) {
             let data = try await loadData(p, type)
-            guard let file = await Self.prepareImage(data, type: type, index: files.count + 1) else {
-                problem = "Bild konnte nicht gelesen werden."
-                return
-            }
-            files.append(file)
+            files.append(try await Self.prepareImage(data, type: type, index: files.count + 1))
         } else if p.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
             files.append(try await loadPDF(p))
         } else if p.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
@@ -181,18 +184,34 @@ final class ShareModel: ObservableObject {
         }
     }
 
-    /// JPEG/PNG up to 4 MB go as they are; everything else (HEIC, big photos) becomes JPEG 0.8, max 2048 px.
-    nonisolated static func prepareImage(_ data: Data, type: UTType, index: Int) async -> SharedFile? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        let thumb = jpeg(source, maxPixels: 240, quality: 0.7)
-        if data.count <= 4_000_000, type.conforms(to: .jpeg) || type.conforms(to: .png) {
-            let ext = type.conforms(to: .png) ? "png" : "jpg"
-            return SharedFile(name: "Bild-\(index).\(ext)", mimeType: type.preferredMIMEType ?? "image/\(ext)",
-                              data: data, thumbnail: thumb)
+    /// JPEG/PNG up to 4 MB and 2048 px go as they are; everything else becomes JPEG 0.8, max 2048 px.
+    nonisolated static func prepareImage(_ data: Data, type: UTType, index: Int) async throws -> SharedFile {
+        let unreadable = ShareError("Bild konnte nicht gelesen werden.")
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = props[kCGImagePropertyPixelWidth] as? Int, let height = props[kCGImagePropertyPixelHeight] as? Int
+        else { throw unreadable }
+        // ImageIO decodes JPEG/HEIC subsampled; other formats (PNG, TIFF, GIF) are decoded in full before scaling.
+        let subsampled = type.conforms(to: .jpeg) || type.conforms(to: .heic) || type.conforms(to: .heif)
+        guard subsampled || width * height * 4 <= maxFullDecodeBytes else {
+            throw ShareError("Bild ist zu groß (\(width) × \(height) Pixel).")
         }
-        guard let out = jpeg(source, maxPixels: 2048, quality: 0.8) else { return nil }
-        return SharedFile(name: "Bild-\(index).jpg", mimeType: "image/jpeg", data: out, thumbnail: thumb)
+        let keep = data.count <= 4_000_000 && max(width, height) <= 2048
+            && (type.conforms(to: .jpeg) || type.conforms(to: .png))
+        let file: SharedFile
+        if keep {
+            let ext = type.conforms(to: .png) ? "png" : "jpg"
+            file = SharedFile(name: "Bild-\(index).\(ext)", mimeType: type.preferredMIMEType ?? "image/\(ext)", data: data)
+        } else {
+            guard let out = jpeg(source, maxPixels: 2048, quality: 0.8) else { throw unreadable }
+            file = SharedFile(name: "Bild-\(index).jpg", mimeType: "image/jpeg", data: out)
+        }
+        var result = file
+        result.thumbnail = CGImageSourceCreateWithData(file.data as CFData, nil).flatMap { jpeg($0, maxPixels: 240, quality: 0.7) }
+        return result
     }
+
+    nonisolated static let maxFullDecodeBytes = 48 * 1024 * 1024
 
     nonisolated static func jpeg(_ source: CGImageSource, maxPixels: Int, quality: Double) -> Data? {
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -220,9 +239,10 @@ final class ShareModel: ObservableObject {
     }
 }
 
-struct ShareError: Error {
+struct ShareError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
 }
 
 /// xtool signs app and extension with separate keychain groups (no app group with an API key),
