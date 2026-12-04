@@ -60,6 +60,15 @@ final class NodClientTests: XCTestCase {
         XCTAssertNil(obj["attachmentIds"])
     }
 
+    func testSendWithoutThreadOmitsThreadId() async throws {
+        let t = FakeTransport()
+        t.body = Data(#"{"threadId":"a","turnId":"b","messageId":"c"}"#.utf8)
+        _ = try await make(t).send(OutgoingMessage(threadId: "", text: "hi", attachmentIds: ["u1"]))
+        let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(t.last?.httpBody)) as? [String: Any])
+        XCTAssertNil(obj["threadId"])
+        XCTAssertEqual(obj["attachmentIds"] as? [String], ["u1"])
+    }
+
     func testApprovalIdIsDeterministicPerDecision() {
         let a = ApprovalID.clientMessageId(approvalId: "x", approved: true)
         XCTAssertEqual(a, ApprovalID.clientMessageId(approvalId: "x", approved: true))

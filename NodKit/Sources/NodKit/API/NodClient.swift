@@ -34,7 +34,7 @@ public final class NodClient: Sendable {
         try await submit(MessageBody(
             text: m.text, attachmentIds: m.attachmentIds, replyToMessageId: m.replyToMessageId,
             approvalAnswer: nil, clientMessageId: m.clientMessageId.uuidString.lowercased(),
-            threadId: m.threadId))
+            threadId: m.threadId.isEmpty ? nil : m.threadId))
     }
 
     public func answerApproval(messageId: String, approvalId: String, approved: Bool, threadId: String)
@@ -108,7 +108,8 @@ public final class NodClient: Sendable {
         var approvalAnswer: Approval?
         var questionAnswer: Question? = nil
         var clientMessageId: String
-        var threadId: String
+        /// nil = the server's current thread (the share extension has no thread).
+        var threadId: String?
     }
 
     private func submit(_ body: MessageBody) async throws -> SubmitResponse {
