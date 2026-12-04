@@ -5,14 +5,15 @@ import Speech
 /// locked screen); a recognition session only consumes its buffers between `startSession` and `stopSession`.
 @MainActor
 final class SpeechRecognizer {
-    enum Event { case partial(String), final(String), broken }
+    /// `engineLost`: the engine stopped by itself (route or configuration change); the controller restarts it.
+    enum Event { case partial(String), final(String), broken, engineLost }
 
     var onEvent: (Event) -> Void = { _ in }
     var onLevel: (Float) -> Void = { _ in }
 
     private static let locale = Locale(identifier: "de-DE")
     private let recognizer = SFSpeechRecognizer(locale: SpeechRecognizer.locale)
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private let box = RequestBox()
     private var task: SFSpeechRecognitionTask?
     private var generation = 0
@@ -51,8 +52,29 @@ final class SpeechRecognizer {
         return mic ? nil : "Das Mikrofon ist nicht erlaubt. Erlaube es in den Einstellungen für Nod iOS."
     }
 
+    /// Starts with voice processing (echo cancellation against the spoken reply); without it if that fails.
     func startEngine() throws {
+        do {
+            try start(voiceProcessing: true)
+        } catch {
+            engine.stop()
+            try start(voiceProcessing: false)
+        }
+        if engineObserver == nil {
+            engineObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !self.engine.isRunning else { return }
+                    self.onEvent(.engineLost)
+                }
+            }
+        }
+    }
+
+    private func start(voiceProcessing: Bool) throws {
         let input = engine.inputNode
+        if input.isVoiceProcessingEnabled != voiceProcessing { try input.setVoiceProcessingEnabled(voiceProcessing) }
         // Read fresh each time: a Bluetooth route change alters the format, and a stale tap format crashes.
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError("Kein Mikrofon verfügbar") }
@@ -60,14 +82,17 @@ final class SpeechRecognizer {
         input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.tap(box: box, owner: self))
         engine.prepare()
         try engine.start()
-        if engineObserver == nil {
-            engineObserver = NotificationCenter.default.addObserver(
-                forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.restartEngine() }
-            }
-        }
     }
+
+    var engineRunning: Bool { engine.isRunning }
+
+    /// After a media services reset the old engine is unusable.
+    func rebuildEngine() {
+        stopEngine()
+        engine = AVAudioEngine()
+    }
+
+    func resetFailures() { quickFailures = 0 }
 
     func stopEngine() {
         stopSession()
@@ -103,7 +128,8 @@ final class SpeechRecognizer {
     private func receive(generation: Int, text: String?, isFinal: Bool, failed: Bool) {
         guard generation == self.generation else { return }
         guard isFinal || failed else {
-            if let text { onEvent(.partial(text)) }
+            // The first half second can still carry the tail of the spoken reply.
+            if let text, Date().timeIntervalSince(startedAt) >= 0.5 { onEvent(.partial(text)) }
             return
         }
         task = nil
@@ -118,18 +144,10 @@ final class SpeechRecognizer {
         onEvent(.final(isFinal ? text ?? "" : ""))
     }
 
-    private func restartEngine() {
-        let listening = task != nil
-        engine.stop()
-        do {
-            try startEngine()
-            if listening { startSession() }
-        } catch {
-            onEvent(.broken)
-        }
+    /// Only while a session listens, so the ring does not follow the spoken reply.
+    private func level(_ value: Float) {
+        if task != nil { onLevel(value) }
     }
-
-    private func level(_ value: Float) { onLevel(value) }
 
     // Built outside the main actor: these run on audio and recognizer threads.
     nonisolated private static func tap(box: RequestBox, owner: SpeechRecognizer) -> AVAudioNodeTapBlock {

@@ -8,8 +8,8 @@ struct VoiceView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(model: AppModel) {
-        _voice = StateObject(wrappedValue: VoiceController(model: model))
+    init(model: AppModel, autostart: Bool) {
+        _voice = StateObject(wrappedValue: VoiceController(model: model, autostart: autostart))
     }
 
     var body: some View {
@@ -31,10 +31,13 @@ struct VoiceView: View {
                     Text(notice)
                         .font(.footnote)
                         .multilineTextAlignment(.center)
-                    Button("Einstellungen öffnen") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    if voice.noticeNeedsSettings {
+                        Button("Einstellungen öffnen") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                        .font(.footnote)
+                        .frame(minHeight: 44)
                     }
-                    .font(.footnote)
                 }
             }
             Spacer()
@@ -47,7 +50,7 @@ struct VoiceView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
-        .task { await voice.begin() }
+        .task { if voice.autostart { await voice.begin() } }
         .onDisappear { voice.end() }
     }
 
@@ -71,7 +74,6 @@ struct VoiceView: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .disabled(!voice.running)
         .accessibilityLabel(voice.state == .idle ? "Sprachmodus fortsetzen" : "Sprachmodus pausieren")
         .accessibilityValue(stateWord)
     }
@@ -101,13 +103,16 @@ struct VoiceView: View {
 
     private var stateWord: String {
         switch voice.state {
-        case .idle: return voice.running ? "Pausiert" : (voice.notice == nil ? "Starte …" : "Nicht bereit")
+        case .idle:
+            if voice.running { return "Pausiert" }
+            if voice.notice != nil { return "Nicht bereit" }
+            return voice.autostart ? "Starte …" : "Tippe zum Zuhören"
         case .listening, .hearing: return "Ich höre zu"
         case .sending: return "Sende …"
         case .waiting: return "Nod denkt nach …"
         case .speaking: return "Nod spricht"
         case .failed(let reason):
-            return reason == VoiceController.offlineNote ? reason : "Nicht gesendet: \(reason)"
+            return VoiceController.plainNotes.contains(reason) ? reason : "Nicht gesendet: \(reason)"
         }
     }
 }

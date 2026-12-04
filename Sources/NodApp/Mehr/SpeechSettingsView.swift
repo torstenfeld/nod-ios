@@ -7,6 +7,7 @@ struct SpeechSettingsView: View {
     @AppStorage("voice.rate") private var rate = Double(AVSpeechUtteranceDefaultSpeechRate)
     @AppStorage("voice.readAloud") private var readAloud = true
     @AppStorage("voice.silence") private var silence = 1.2
+    @AppStorage("voice.autostartFromLink") private var autostartFromLink = false
 
     private let voices = AVSpeechSynthesisVoice.speechVoices()
         .filter { $0.language.hasPrefix("de") }
@@ -34,6 +35,11 @@ struct SpeechSettingsView: View {
                 }
             } footer: {
                 Text("So lange muss es still sein, bevor der Sprachmodus deine Nachricht abschickt.")
+            }
+            Section {
+                Toggle("Per Link sofort zuhören", isOn: $autostartFromLink)
+            } footer: {
+                Text("Nötig für den Kurzbefehl „URL öffnen: nodios://voice“ auf der Action-Taste. Ist es an, kann jede App und jede Website über diesen Link das Zuhören starten. Aus: Der Sprachmodus öffnet sich und wartet auf einen Tipp.")
             }
         }
         .navigationTitle("Sprache")

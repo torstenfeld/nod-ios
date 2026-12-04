@@ -50,7 +50,7 @@ struct ChatView: View {
                         followOwn = true
                     },
                     stop: model.stop,
-                    voice: { VoiceLaunch.shared.open = true })
+                    voice: { VoiceLaunch.shared.show(autostart: true) })
             }
             .navigationTitle("Chat")
             .navigationBarTitleDisplayMode(.inline)

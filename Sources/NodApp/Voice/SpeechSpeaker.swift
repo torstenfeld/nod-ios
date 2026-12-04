@@ -6,7 +6,7 @@ import AVFoundation
 final class SpeechSpeaker: NSObject {
     var onFinish: () -> Void = {}
 
-    private let synth = AVSpeechSynthesizer()
+    private var synth = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
 
     override init() {
@@ -32,6 +32,15 @@ final class SpeechSpeaker: NSObject {
             player = nil
             onFinish()
         }
+    }
+
+    var isActive: Bool { synth.isSpeaking || player?.isPlaying == true }
+
+    /// After a media services reset the old synthesizer is unusable.
+    func rebuild() {
+        stop()
+        synth = AVSpeechSynthesizer()
+        synth.delegate = self
     }
 
     /// Cancelling speech reports `onFinish` through the delegate; a stopped player does not.

@@ -20,7 +20,8 @@ struct RootView: View {
         .task { model.resume() }
         // nodios://voice: Shortcuts "Open URL" for the Action Button (xtool builds carry no App Intents metadata).
         .onOpenURL { url in
-            if url.scheme == "nodios", url.host == "voice", model.config != nil { voice.open = true }
+            guard url.scheme == "nodios", url.host == "voice", model.config != nil else { return }
+            voice.show(autostart: UserDefaults.standard.bool(forKey: "voice.autostartFromLink"))
         }
         .onChange(of: scenePhase) { phase in
             // Only .background pauses: Face ID and Control Center make the scene .inactive.
@@ -42,7 +43,7 @@ struct RootView: View {
             MehrView()
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
         }
-        .sheet(isPresented: $voice.open) { VoiceView(model: model) }
+        .sheet(isPresented: $voice.open) { VoiceView(model: model, autostart: voice.autostart) }
     }
 }
 

@@ -78,3 +78,40 @@ public enum VoiceReply {
         return t.trimmingCharacters(in: .whitespaces)
     }
 }
+
+/// When a waiting turn's reply is read: once the turn has been settled (not busy, no new progress) for `settle`,
+/// so a short gap between Nod's steps does not cut the answer; after `timeout` without progress it gives up.
+public struct ReplyWatch: Sendable {
+    public enum Decision: Equatable, Sendable { case wait, deliver(VoiceInput), timedOut }
+
+    public let turnId: String
+    public var settle: TimeInterval = 1.8
+    public var timeout: TimeInterval = 90
+    private var progress: String
+    private var progressAt: Date
+    private var settledSince: Date?
+
+    public init(turnId: String, snapshot: ChatSnapshot, now: Date) {
+        self.turnId = turnId
+        progress = VoiceReply.progress(turnId: turnId, in: snapshot)
+        progressAt = now
+    }
+
+    public mutating func update(_ s: ChatSnapshot, now: Date) -> Decision {
+        let p = VoiceReply.progress(turnId: turnId, in: s)
+        if p != progress {
+            progress = p
+            progressAt = now
+            settledSince = nil
+        }
+        if VoiceReply.isBusy(turnId: turnId, in: s) {
+            settledSince = nil
+        } else if settledSince == nil {
+            settledSince = now
+        }
+        let reply = VoiceReply.input(turnId: turnId, in: s)
+        if let reply, let since = settledSince, now.timeIntervalSince(since) >= settle { return .deliver(reply) }
+        if now.timeIntervalSince(progressAt) > timeout { return reply.map(Decision.deliver) ?? .timedOut }
+        return .wait
+    }
+}

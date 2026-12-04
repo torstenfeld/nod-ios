@@ -6,79 +6,109 @@ import UIKit
 /// Drives `VoiceLoop`: recognizer, silence timer, sending via the outbox, reply watching and speech.
 /// Driver duties from VoiceLoop: every send ends in `sent`/`sendFailed`, every speak in `speechFinished`,
 /// `stop` halts speech itself, and the recognizer is always stopped before it starts again.
+/// Anything that pauses without the user's doing is spoken, so a silent stop in the car cannot happen unnoticed.
 @MainActor
 final class VoiceController: ObservableObject {
     static let offlineNote = "Offline – ich sende später"
-    private static let replyTimeout: TimeInterval = 90
+    static let noReplyNote = "Nod antwortet nicht – die Nachricht ist angekommen"
+    /// `failed` reasons spoken and shown as they are, without VoiceLoop's "Nicht gesendet:" prefix.
+    static let plainNotes: Set<String> = [offlineNote, noReplyNote]
+    private static let sendTimeout: TimeInterval = 90
     /// Restart an idle recognizer before Apple's ~1 min task limit.
     private static let sessionLimit: TimeInterval = 50
+    /// A short SSE drop (cell handover) must not abort the turn.
+    private static let offlineGrace: TimeInterval = 5
+    /// Speaking without speech or playback for this long means a lost callback.
+    private static let speakerWatchdog: TimeInterval = 15
 
     @Published private(set) var state: VoiceState = .idle
     @Published private(set) var heard = ""
     @Published private(set) var level: Float = 0
-    /// Why the voice mode cannot run (permission, no on-device recognition, audio error).
+    /// Why the voice mode is not listening (permission, no on-device recognition, audio error).
     @Published private(set) var notice: String?
+    /// The notice is fixed in the iOS settings (permission, dictation language).
+    @Published private(set) var noticeNeedsSettings = false
     @Published private(set) var running = false
+    /// Opened by a link without the auto-start setting: nothing starts before a tap.
+    let autostart: Bool
 
     private var loop: VoiceLoop
     private let model: AppModel
     private let recognizer = SpeechRecognizer()
     private let speaker = SpeechSpeaker()
     private var sentId: UUID?
-    private var deadline = Date.distantFuture
-    private var progress = ""
+    private var sendDeadline = Date.distantFuture
+    private var replyWatch: ReplyWatch?
     private var lastPartial = ""
     private var lastPartialAt = Date()
+    private var speechEndedAt: Date?
+    private var startToken = 0
+    private var offlineSince: Date?
+    private var speakerIdleSince: Date?
     private var resumeAfterInterruption = false
-    /// The engine was stopped by an interruption and must start again before listening.
+    /// The engine is stopped (interruption, failure) and must start again before listening.
     private var engineDown = false
+    private var starting = false
+    private var recovering = false
     private var ended = false
     private var timer: Timer?
     private var watch: AnyCancellable?
-    private var interruptions: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
 
-    init(model: AppModel) {
+    init(model: AppModel, autostart: Bool) {
         self.model = model
+        self.autostart = autostart
         let silence = UserDefaults.standard.object(forKey: "voice.silence") as? Double ?? 1.2
         loop = VoiceLoop(silenceThreshold: .milliseconds(Int(silence * 1000)))
     }
 
     private var readAloud: Bool { UserDefaults.standard.object(forKey: "voice.readAloud") as? Bool ?? true }
 
+    private var isListening: Bool {
+        switch state {
+        case .listening, .hearing: return true
+        default: return false
+        }
+    }
+
     // MARK: Lifecycle
 
     func begin() async {
-        guard !running, !ended else { return }
-        if let denied = await SpeechRecognizer.requestPermissions() { notice = denied; return }
+        guard !running, !ended, !starting else { return }
+        starting = true
+        defer { starting = false }
+        notice = nil
+        if let denied = await SpeechRecognizer.requestPermissions() { return show(denied, settings: true) }
         guard !ended else { return }
-        if let reason = SpeechRecognizer.unavailableReason() { notice = reason; return }
-        do {
-            try Self.activateSession()
-            try recognizer.startEngine()
-        } catch {
-            notice = "Audio startet nicht: \(error.localizedDescription)"
+        if let reason = SpeechRecognizer.unavailableReason() { return show(reason, settings: true) }
+        guard await startAudio(), !ended else {
+            if !ended { show("Das Mikrofon startet nicht. Tippe auf den Knopf, um es erneut zu versuchen.") }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             return
         }
-        notice = nil
         running = true
         model.voiceActive = true
         recognizer.onEvent = { [weak self] in self?.recognized($0) }
         recognizer.onLevel = { [weak self] in self?.level = $0 }
-        speaker.onFinish = { [weak self] in self?.feed(.speechFinished) }
+        speaker.onFinish = { [weak self] in
+            self?.speechEndedAt = Date()
+            self?.feed(.speechFinished)
+        }
         watch = model.$snapshot.sink { [weak self] s in self?.check(s) }
         timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        interruptions = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
-        ) { [weak self] note in
-            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-            let began = raw.flatMap(AVAudioSession.InterruptionType.init) == .began
-            let resume = AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
-            MainActor.assumeIsolated { self?.interrupted(began: began, resume: resume) }
-        }
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+                let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                let began = raw.flatMap(AVAudioSession.InterruptionType.init) == .began
+                MainActor.assumeIsolated { self?.interrupted(began: began) }
+            },
+            center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.mediaReset() }
+            },
+        ]
         feed(.start)
     }
 
@@ -93,19 +123,23 @@ final class VoiceController: ObservableObject {
         timer?.invalidate()
         timer = nil
         watch = nil
-        if let interruptions { NotificationCenter.default.removeObserver(interruptions) }
-        interruptions = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         model.voiceActive = false
         if UIApplication.shared.applicationState == .background { model.pause() }
     }
 
-    /// The big button: pause or continue.
+    /// The big button: start (first tap after a link), pause or continue.
     func toggle() {
-        guard running else { return }
+        guard running else {
+            Task { await begin() }
+            return
+        }
         if state == .idle {
             notice = nil
-            restartAudio()
+            recognizer.resetFailures()
+            Task { await resume() }
         } else {
             pause()
         }
@@ -116,11 +150,45 @@ final class VoiceController: ObservableObject {
         speaker.stop()
     }
 
-    private static func activateSession() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .voiceChat,
-                                options: [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP])
-        try session.setActive(true)
+    /// Pauses without the user's doing: show and say why.
+    private func halt(_ text: String) {
+        pause()
+        show(text)
+        speaker.speak(text)
+    }
+
+    private func show(_ text: String, settings: Bool = false) {
+        notice = text
+        noticeNeedsSettings = settings
+    }
+
+    private func resume() async {
+        if engineDown {
+            guard await startAudio() else {
+                return halt("Das Mikrofon startet nicht. Tippe auf den Knopf, um es erneut zu versuchen.")
+            }
+        }
+        feed(.start)
+    }
+
+    /// Session and engine, one retry after half a second (Bluetooth routes often need a moment).
+    private func startAudio() async -> Bool {
+        for attempt in 0..<2 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(500)) }
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playAndRecord, mode: .voiceChat,
+                                        options: [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP])
+                try session.setActive(true)
+                try recognizer.startEngine()
+                engineDown = false
+                return true
+            } catch {
+                recognizer.stopEngine()
+            }
+        }
+        engineDown = true
+        return false
     }
 
     // MARK: Loop
@@ -140,17 +208,21 @@ final class VoiceController: ObservableObject {
     private func run(_ effect: VoiceEffect) {
         switch effect {
         case .startRecognizer:
-            lastPartial = ""
-            lastPartialAt = Date()
-            recognizer.startSession()
+            startRecognizer()
         case .stopRecognizer:
+            startToken += 1
             recognizer.stopSession()
-            if state == .idle { sentId = nil }
+            level = 0
+            if state == .idle {
+                sentId = nil
+                replyWatch = nil
+            }
         case .send(let text):
             send(text)
         case .speak(let text):
             if case .speaking = state, !readAloud { return finishLater() }
-            speaker.speak(state == .failed(Self.offlineNote) ? Self.offlineNote : text)
+            if case .failed(let reason) = state, Self.plainNotes.contains(reason) { return speaker.speak(reason) }
+            speaker.speak(text)
         case .playArtifact(let id):
             guard readAloud else { return finishLater() }
             Task {
@@ -165,6 +237,26 @@ final class VoiceController: ObservableObject {
         }
     }
 
+    /// After speech the start waits for the output latency plus 0.3 s, so the reply's tail is not heard as input.
+    private func startRecognizer() {
+        startToken += 1
+        let token = startToken
+        recognizer.stopSession()
+        let latency = AVAudioSession.sharedInstance().outputLatency + 0.3
+        let wait = speechEndedAt.map { $0.addingTimeInterval(latency).timeIntervalSinceNow } ?? 0
+        let start = { [weak self] in
+            guard let self, token == self.startToken, self.isListening else { return }
+            self.lastPartial = ""
+            self.lastPartialAt = Date()
+            self.recognizer.startSession()
+        }
+        guard wait > 0 else { return start() }
+        Task {
+            try? await Task.sleep(for: .seconds(wait))
+            start()
+        }
+    }
+
     private func finishLater() {
         Task { self.feed(.speechFinished) }
     }
@@ -174,8 +266,8 @@ final class VoiceController: ObservableObject {
         // Queued in the outbox; it goes out on reconnect, its reply then shows in the chat only.
         if case .offline = model.connection { return feed(.sendFailed(Self.offlineNote)) }
         sentId = id
-        deadline = Date().addingTimeInterval(Self.replyTimeout)
-        progress = ""
+        sendDeadline = Date().addingTimeInterval(Self.sendTimeout)
+        offlineSince = nil
         check(model.snapshot)
     }
 
@@ -183,36 +275,61 @@ final class VoiceController: ObservableObject {
     private func check(_ s: ChatSnapshot) {
         if case .sending = state, let id = sentId {
             if let reason = VoiceReply.failure(clientMessageId: id, in: s) {
-                feed(.sendFailed(reason))
+                return feed(.sendFailed(reason))
             } else if let turn = VoiceReply.turnId(clientMessageId: id, in: s) {
+                replyWatch = ReplyWatch(turnId: turn, snapshot: s, now: Date())
                 feed(.sent(turnId: turn))
-            } else if Date() > deadline {
-                feed(.sendFailed("Keine Antwort"))
+            } else if Date() > sendDeadline {
+                return feed(.sendFailed("Keine Antwort"))
             }
         }
-        guard case .waiting(let turn) = state else { return }
-        let now = VoiceReply.progress(turnId: turn, in: s)
-        if now != progress {
-            progress = now
-            deadline = Date().addingTimeInterval(Self.replyTimeout)
-        }
-        if !VoiceReply.isBusy(turnId: turn, in: s), let reply = VoiceReply.input(turnId: turn, in: s) {
-            feed(reply)
-        } else if Date() > deadline {
-            feed(VoiceReply.input(turnId: turn, in: s) ?? .sendFailed("Keine Antwort"))
+        guard case .waiting = state, var watch = replyWatch else { return }
+        let decision = watch.update(s, now: Date())
+        replyWatch = watch
+        switch decision {
+        case .wait: break
+        case .deliver(let reply): feed(reply)
+        case .timedOut: feed(.sendFailed(Self.noReplyNote))
         }
     }
 
     private func tick() {
+        let now = Date()
         switch state {
         case .hearing:
-            feed(.silence(.milliseconds(Int(Date().timeIntervalSince(lastPartialAt) * 1000))))
+            feed(.silence(.milliseconds(Int(now.timeIntervalSince(lastPartialAt) * 1000))))
         case .listening where recognizer.sessionAge > Self.sessionLimit:
-            run(.startRecognizer)
+            startRecognizer()
         case .sending, .waiting:
+            checkConnection(now)
             check(model.snapshot)
         default:
             break
+        }
+        if isListening, !engineDown, !recognizer.engineRunning { Task { await recoverEngine() } }
+        switch state {
+        case .speaking, .failed:
+            if speaker.isActive {
+                speakerIdleSince = nil
+            } else if now.timeIntervalSince(speakerIdleSince ?? now) > Self.speakerWatchdog {
+                speakerIdleSince = nil
+                feed(.speechFinished)
+            } else if speakerIdleSince == nil {
+                speakerIdleSince = now
+            }
+        default:
+            speakerIdleSince = nil
+        }
+    }
+
+    /// Offline for a few seconds while sending or waiting: say so and listen again; the message stays queued.
+    private func checkConnection(_ now: Date) {
+        guard case .offline = model.connection else { offlineSince = nil; return }
+        let since = offlineSince ?? now
+        offlineSince = since
+        if now.timeIntervalSince(since) >= Self.offlineGrace {
+            offlineSince = nil
+            feed(.sendFailed(Self.offlineNote))
         }
     }
 
@@ -227,37 +344,61 @@ final class VoiceController: ObservableObject {
         case .final(let text):
             feed(.final(text))
         case .broken:
-            notice = "Die Spracherkennung startet nicht. Tippe auf den Knopf, um es erneut zu versuchen."
-            pause()
             recognizer.stopEngine()
             engineDown = true
+            halt("Die Spracherkennung startet nicht. Tippe auf den Knopf, um es erneut zu versuchen.")
+        case .engineLost:
+            Task { await recoverEngine() }
+        }
+    }
+
+    /// The engine stopped on its own (route change, Bluetooth): restart it and the session if one was listening.
+    private func recoverEngine() async {
+        guard running, !recovering else { return }
+        recovering = true
+        defer { recovering = false }
+        recognizer.stopEngine()
+        if await startAudio() {
+            if isListening { startRecognizer() }
+        } else {
+            halt("Das Mikrofon ist ausgefallen. Tippe auf den Knopf, um es erneut zu versuchen.")
         }
     }
 
     // MARK: Calls and other interruptions
 
-    private func interrupted(began: Bool, resume: Bool) {
+    /// Hands-free: after a call the mode resumes even without `.shouldResume`, and says so if it cannot.
+    private func interrupted(began: Bool) {
         if began {
-            resumeAfterInterruption = state != .idle
+            resumeAfterInterruption = resumeAfterInterruption || state != .idle
             pause()
             recognizer.stopEngine()
             engineDown = true
             return
         }
-        if resume, resumeAfterInterruption, running { restartAudio() }
+        guard resumeAfterInterruption, running else { return }
+        resumeAfterInterruption = false
+        Task {
+            guard await startAudio() else {
+                return halt("Nach der Unterbrechung startet das Mikrofon nicht. Tippe auf den Knopf.")
+            }
+            feed(.start)
+        }
     }
 
-    private func restartAudio() {
-        if engineDown {
-            do {
-                try Self.activateSession()
-                try recognizer.startEngine()
-                engineDown = false
-            } catch {
-                notice = "Audio startet nicht: \(error.localizedDescription)"
-                return
+    private func mediaReset() {
+        guard running else { return }
+        let wasActive = state != .idle
+        pause()
+        recognizer.rebuildEngine()
+        speaker.rebuild()
+        engineDown = true
+        guard wasActive else { return }
+        Task {
+            guard await startAudio() else {
+                return halt("Die Audio-Dienste wurden neu gestartet, das Mikrofon startet nicht. Tippe auf den Knopf.")
             }
+            feed(.start)
         }
-        feed(.start)
     }
 }
