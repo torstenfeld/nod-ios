@@ -2,4 +2,5 @@
 .build/
 *.ipa
 .env
-
+NodKit/.build/
+Fixtures/**/raw/
