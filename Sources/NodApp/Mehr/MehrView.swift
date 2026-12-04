@@ -10,6 +10,15 @@ struct VaultGate: View {
 
     var body: some View {
         content
+            .overlay {
+                if scenePhase != .active {
+                    ZStack {
+                        Color(.systemBackground)
+                        Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(.secondary)
+                    }
+                    .ignoresSafeArea()
+                }
+            }
             .onChange(of: scenePhase) { if $0 == .background { unlocked = false } }
     }
 

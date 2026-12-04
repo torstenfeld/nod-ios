@@ -19,6 +19,10 @@ struct NodWebView: UIViewRepresentable {
         let content = WKUserContentController()
         let js = "var s=document.createElement('style');s.textContent=`\(hideChromeCSS)`;document.documentElement.appendChild(s);"
         content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if path != "/vault" {
+            let guardJS = "(function(){var bad=function(u){try{var p=new URL(u,location.href);return p.origin===location.origin&&(p.pathname==='/vault'||p.pathname.indexOf('/vault/')===0)}catch(e){return false}};['pushState','replaceState'].forEach(function(k){var o=history[k];history[k]=function(s,t,u){if(u!=null&&bad(u))return;return o.apply(this,arguments)}})})();"
+            content.addUserScript(WKUserScript(source: guardJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let web = WKWebViewConfiguration()
         web.userContentController = content
         web.websiteDataStore = .default()
