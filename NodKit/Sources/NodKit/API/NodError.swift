@@ -7,4 +7,5 @@ public enum NodError: Error, Equatable {
     case conflict(code: String, reason: String)
     case unreachable(String)
     case decoding(String)
+    case insecureURL(String)
 }

@@ -76,4 +76,34 @@ final class NodClientTests: XCTestCase {
         let body = String(decoding: try XCTUnwrap(t.last?.httpBody), as: UTF8.self)
         XCTAssertTrue(body.contains("name=\"file\"; filename=\"a.txt\""))
     }
+
+    private func url(_ s: String) -> URL { URL(string: s)! }
+
+    func testRejectsPlainHttp() {
+        XCTAssertThrowsError(try ServerConfig.validated(baseURL: url("http://nod.example"), token: "t")) {
+            guard case NodError.insecureURL = $0 else { return XCTFail() }
+        }
+    }
+
+    func testAllowsHttpLoopback() throws {
+        for h in ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"] {
+            _ = try ServerConfig.validated(baseURL: url(h), token: "t")
+        }
+    }
+
+    func testRejectsCredentialsInURL() {
+        for u in ["https://u:p@nod.example", "https://nod.example?x=1", "https://nod.example#f"] {
+            XCTAssertThrowsError(try ServerConfig.validated(baseURL: url(u), token: "t"), u)
+        }
+    }
+
+    func testHttpsAccepted() throws {
+        _ = try ServerConfig.validated(baseURL: url("https://nod.example/base"), token: "t")
+    }
+
+    func testClientRefusesInsecureConfig() async {
+        let t = FakeTransport()
+        let c = NodClient(config: ServerConfig(baseURL: url("http://nod.example"), token: "t"), transport: t)
+        do { _ = try await c.health(); XCTFail() } catch { XCTAssertNil(t.last) }
+    }
 }

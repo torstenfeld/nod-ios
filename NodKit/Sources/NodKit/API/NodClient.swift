@@ -132,6 +132,11 @@ public final class NodClient: Sendable {
 
     @discardableResult
     private func perform(_ req: URLRequest) async throws -> Data {
+        try config.validate()
+        guard let url = req.url, url.scheme?.lowercased() == config.baseURL.scheme?.lowercased(),
+              ServerConfig.hostName(url) == ServerConfig.hostName(config.baseURL),
+              url.port == config.baseURL.port
+        else { throw NodError.insecureURL("Request target differs from the configured server.") }
         let data: Data, response: HTTPURLResponse
         do { (data, response) = try await transport.send(req) }
         catch let e as NodError { throw e }

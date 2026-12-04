@@ -8,6 +8,30 @@ public struct ServerConfig: Codable, Equatable, Sendable {
         self.baseURL = baseURL
         self.token = token
     }
+
+    static func hostName(_ url: URL) -> String {
+        (url.host ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
+    }
+
+    public func validate() throws {
+        let u = baseURL
+        let host = Self.hostName(u)
+        guard !host.isEmpty else { throw NodError.insecureURL("Server URL has no host.") }
+        let scheme = u.scheme?.lowercased()
+        let loopback = ["localhost", "127.0.0.1", "::1"].contains(host)
+        guard scheme == "https" || (scheme == "http" && loopback) else {
+            throw NodError.insecureURL("Use https:// (plain http is only allowed for localhost).")
+        }
+        guard u.user == nil, u.password == nil, u.query == nil, u.fragment == nil else {
+            throw NodError.insecureURL("Server URL must not contain credentials, a query or a fragment.")
+        }
+    }
+
+    public static func validated(baseURL: URL, token: String) throws -> ServerConfig {
+        let c = ServerConfig(baseURL: baseURL, token: token)
+        try c.validate()
+        return c
+    }
 }
 
 public struct OutgoingMessage: Codable, Equatable, Sendable {
