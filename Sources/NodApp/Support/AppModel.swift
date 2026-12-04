@@ -170,7 +170,8 @@ final class AppModel: ObservableObject {
         let state = try await client.state()
         guard client === self.client else { return }  // signed out or switched server meanwhile
         snapshot = ChatReducer.apply(state: state, to: snapshot)
-        hasEarlier = state.hasEarlierMessages
+        // Earlier pages survive the refresh; then `hasEarlier` comes from the last loaded page, not the state.
+        if snapshot.messages.first?.id == state.messages.first?.id { hasEarlier = state.hasEarlierMessages }
         await syncPending()
     }
 
@@ -200,6 +201,64 @@ final class AppModel: ObservableObject {
         try? await refresh()
         return result
     }
+
+    /// Answer choices: an open interaction is selected, otherwise the choice goes out as a reply (like the web UI).
+    /// Returns an error text, nil on success.
+    func choose(_ message: Message, optionIds: [String]) async -> String? {
+        guard let client, let choices = message.answerChoices else { return "Nicht verbunden" }
+        do {
+            if let interaction = message.interaction, interaction.status == .open {
+                try await client.selectInteraction(id: interaction.id, optionIds: optionIds)
+            } else {
+                let text = choices.options.filter { optionIds.contains($0.id) }
+                    .map { o in o.description.map { "\(o.label): \($0)" } ?? o.label }
+                    .joined(separator: "\n")
+                _ = try await client.answerQuestion(
+                    messageId: message.id, choiceIds: optionIds, text: text, threadId: snapshot.threadId)
+            }
+        } catch NodError.conflict(let code, let reason) {
+            try? await refresh()
+            return ["interaction_closed", "interaction_expired", "question_unavailable"]
+                .contains(where: { (code + reason).contains($0) }) ? "Nicht mehr verfügbar" : reason
+        } catch {
+            return Self.describe(error)
+        }
+        try? await refresh()
+        return nil
+    }
+
+    func retry(_ pending: PendingSend) {
+        Task {
+            guard let outbox, let item = await outbox.items.first(where: { $0.message.clientMessageId == pending.clientMessageId })
+            else {
+                // Never reached the outbox ("Nicht gespeichert"): enqueue it again.
+                snapshot.pending.removeAll { $0.clientMessageId == pending.clientMessageId }
+                return send(text: pending.text)
+            }
+            try? await outbox.retry(id: item.id)
+            await syncPending()
+            await flushOutbox()
+        }
+    }
+
+    func discard(_ pending: PendingSend) {
+        Task {
+            snapshot.pending.removeAll { $0.clientMessageId == pending.clientMessageId }
+            guard let outbox, let item = await outbox.items.first(where: { $0.message.clientMessageId == pending.clientMessageId })
+            else { return }
+            try? await outbox.discard(id: item.id)
+            for a in item.attachments { try? FileManager.default.removeItem(atPath: a.localPath) }
+            await syncPending()
+        }
+    }
+
+    func artifactData(id: String) async throws -> Data {
+        guard let client else { throw NodError.unauthorized }
+        return try await client.artifactData(id: id)
+    }
+
+    /// Picked files are copied here before they go into the outbox (which reads them at flush time).
+    static var stagingDirectory: URL { AppGroup.directory.appendingPathComponent("attachments", isDirectory: true) }
 
     func loadEarlier() {
         guard let client, let oldest = snapshot.messages.first else { return }
