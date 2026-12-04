@@ -50,10 +50,10 @@ public enum ChatReducer {
         var s = snapshot
         let switched = !snapshot.threadId.isEmpty && snapshot.threadId != state.threadId
         s.threadId = state.threadId
-        s.messages = state.messages
+        s.messages = switched ? state.messages : olderThan(state.messages, in: snapshot.messages) + state.messages
         s.activity = state.activity
         s.working = !state.activity.isEmpty
-        s.pendingApprovals = approvals(state.messages)
+        s.pendingApprovals = approvals(s.messages)
         let ids = Set(state.messages.map(\.id))
         s.pending.removeAll { ids.contains($0.clientMessageId.uuidString.lowercased()) }
         s.streaming = switched ? [:] : s.streaming.filter { key, st in
@@ -91,6 +91,16 @@ public enum ChatReducer {
         s.messages = page.filter { !have.contains($0.id) } + s.messages
         s.pendingApprovals = approvals(s.messages)
         return s
+    }
+
+    /// Earlier pages loaded via `appendEarlier` predate the state's window; keep them across refreshes.
+    private static func olderThan(_ incoming: [Message], in existing: [Message]) -> [Message] {
+        guard let oldest = incoming.first else { return [] }
+        let ids = Set(incoming.map(\.id))
+        if let i = existing.firstIndex(where: { $0.id == oldest.id }) {
+            return existing[..<i].filter { !ids.contains($0.id) }
+        }
+        return existing.filter { $0.createdAt < oldest.createdAt && !ids.contains($0.id) }
     }
 
     private static func hasFinal(_ messages: [Message], turnId: String, streamId: String?) -> Bool {

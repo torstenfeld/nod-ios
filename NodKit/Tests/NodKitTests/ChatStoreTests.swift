@@ -3,8 +3,9 @@ import XCTest
 @testable import NodKit
 
 final class ChatStoreTests: XCTestCase {
-    private func msg(_ id: String, role: String = "assistant", turn: String? = nil, stream: String? = nil, approval: String? = nil) throws -> Message {
-        var o: [String: Any] = ["id": id, "role": role, "text": "t-\(id)", "createdAt": "2026-01-01T00:00:00Z", "attachments": []]
+    private func msg(_ id: String, role: String = "assistant", turn: String? = nil, stream: String? = nil, approval: String? = nil,
+                     at createdAt: String = "2026-01-01T00:00:00Z") throws -> Message {
+        var o: [String: Any] = ["id": id, "role": role, "text": "t-\(id)", "createdAt": createdAt, "attachments": []]
         if let turn { o["turnId"] = turn }
         if let stream { o["streamId"] = stream }
         if let approval {
@@ -127,5 +128,16 @@ final class ChatStoreTests: XCTestCase {
         s = ChatReducer.apply(event: delta("", done: true), to: s).0
         s = ChatReducer.apply(state: try state([]), to: s)
         XCTAssertTrue(s.streaming.isEmpty)
+    }
+
+    func testEarlierPagesSurviveRefresh() throws {
+        func at(_ n: Int) -> String { "2026-12-04T10:0\(n):00.000Z" }
+        var s = ChatReducer.apply(state: try state([try msg("3", at: at(3)), try msg("4", at: at(4))]), to: .empty(threadId: "th"))
+        s = ChatReducer.appendEarlier([try msg("1", approval: "pending", at: at(1)), try msg("2", at: at(2))], to: s)
+        s = ChatReducer.apply(state: try state([try msg("4", at: at(4)), try msg("5", at: at(5))]), to: s)
+        XCTAssertEqual(s.messages.map(\.id), ["1", "2", "3", "4", "5"])
+        XCTAssertEqual(s.pendingApprovals.map(\.id), ["1"])
+        s = ChatReducer.apply(state: try state([]), to: s)
+        XCTAssertTrue(s.messages.isEmpty)
     }
 }
