@@ -144,7 +144,7 @@ final class ShareModel: ObservableObject {
 
     private func loadData(_ p: NSItemProvider, _ type: UTType) async throws -> Data {
         try await withCheckedThrowingContinuation { c in
-            _ = p.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, error in
+            _ = p.loadDataRepresentation(forTypeIdentifier: type.identifier) { @Sendable data, error in
                 if let data { c.resume(returning: data) } else { c.resume(throwing: error ?? CocoaError(.fileReadUnknown)) }
             }
         }
@@ -154,7 +154,7 @@ final class ShareModel: ObservableObject {
         where T._ObjectiveCType: NSItemProviderReading
     {
         try await withCheckedThrowingContinuation { c in
-            _ = p.loadObject(ofClass: T.self) { value, error in
+            _ = p.loadObject(ofClass: T.self) { @Sendable value, error in
                 if let value { c.resume(returning: value) } else { c.resume(throwing: error ?? CocoaError(.fileReadUnknown)) }
             }
         }
@@ -165,7 +165,7 @@ final class ShareModel: ObservableObject {
         let suggested = p.suggestedName
         let limit = Self.maxPDFBytes
         return try await withCheckedThrowingContinuation { c in
-            _ = p.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { fileURL, error in
+            _ = p.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { @Sendable fileURL, error in
                 guard let fileURL else { return c.resume(throwing: error ?? CocoaError(.fileReadUnknown)) }
                 let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
                 guard size <= limit else {
