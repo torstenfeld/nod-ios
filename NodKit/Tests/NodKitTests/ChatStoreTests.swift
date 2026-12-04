@@ -24,8 +24,8 @@ final class ChatStoreTests: XCTestCase {
         return try JSONDecoder().decode(AppState.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
-    private func delta(_ text: String, turn: String = "t1", stream: String? = nil, done: Bool = false) -> NodEvent {
-        .delta(Delta(threadId: "th", turnId: turn, text: text, streamId: stream, done: done))
+    private func delta(_ text: String, turn: String = "t1", stream: String? = nil, done: Bool = false, thread: String = "th") -> NodEvent {
+        .delta(Delta(threadId: thread, turnId: turn, text: text, streamId: stream, done: done))
     }
 
     func testRefreshRequestsState() {
@@ -109,7 +109,8 @@ final class ChatStoreTests: XCTestCase {
     }
 
     func testThreadSwitchClearsStreams() throws {
-        var s = ChatReducer.apply(event: delta("x", turn: "t9"), to: .empty(threadId: "old")).0
+        var s = ChatReducer.apply(event: delta("x", turn: "t9", thread: "old"), to: .empty(threadId: "old")).0
+        XCTAssertEqual(s.streaming.count, 1)
         s.pending = [PendingSend(clientMessageId: UUID(), text: "keep", status: .waiting)]
         s = ChatReducer.apply(state: try state([]), to: s)
         XCTAssertTrue(s.streaming.isEmpty)
