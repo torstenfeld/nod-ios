@@ -49,7 +49,7 @@ public final class NodClient: Sendable {
     }
 
     public func selectInteraction(id: String, optionIds: [String]) async throws {
-        _ = try await perform(json("api/interactions/\(id)/select", ["optionIds": optionIds]))
+        _ = try await perform(try json("api/interactions/\(id)/select", ["optionIds": optionIds]))
     }
 
     public func upload(fileName: String, mimeType: String, data: Data) async throws -> Artifact {
@@ -78,8 +78,9 @@ public final class NodClient: Sendable {
         config.baseURL.appendingPathComponent("api/artifacts/\(id)")
     }
 
-    public func accessRequest() -> URLRequest {
-        var req = json("api/access", ["key": config.token])
+    public func accessRequest() throws -> URLRequest {
+        try config.validate()
+        var req = try json("api/access", ["key": config.token])
         req.setValue(nil, forHTTPHeaderField: "Authorization")
         return req
     }
@@ -114,10 +115,10 @@ public final class NodClient: Sendable {
         return req
     }
 
-    private func json(_ path: String, _ body: [String: Any]) -> URLRequest {
+    private func json(_ path: String, _ body: [String: Any]) throws -> URLRequest {
         var req = request(path, method: "POST")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
         return req
     }
 

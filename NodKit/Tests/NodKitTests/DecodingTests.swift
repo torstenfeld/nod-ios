@@ -69,4 +69,28 @@ final class DecodingTests: XCTestCase {
         let state = try decode(AppState.self, Data(json.utf8))
         XCTAssertEqual(state.messages.count, 2)
     }
+
+    private func msg(_ extra: String) -> Data {
+        Data(#"{"id":"m1","role":"assistant","text":"hi","createdAt":"2026-12-04T10:00:00.000Z",\#(extra)}"#.utf8)
+    }
+
+    func testMalformedApprovalKeepsMessage() throws {
+        let m = try decode(Message.self, msg(#""approval":{"id":1}"#))
+        XCTAssertEqual(m.text, "hi")
+        XCTAssertNil(m.approval)
+    }
+
+    func testPresentationWithoutTypeKeepsMessage() throws {
+        let m = try decode(Message.self, msg(#""presentation":{"title":"x"}"#))
+        XCTAssertEqual(m.presentation, .unknown(type: ""))
+        let m2 = try decode(Message.self, msg(#""presentation":"nope","interaction":5,"answerChoices":[],"replyTo":"x""#))
+        XCTAssertEqual(m2.presentation, .unknown(type: ""))
+        XCTAssertNil(m2.interaction); XCTAssertNil(m2.answerChoices); XCTAssertNil(m2.replyTo)
+    }
+
+    func testNonArrayMessagesKeyYieldsEmpty() throws {
+        let state = try decode(AppState.self, Data(#"{"threadId":"t","messages":{},"turns":[]}"#.utf8))
+        XCTAssertEqual(state.threadId, "t")
+        XCTAssertTrue(state.messages.isEmpty)
+    }
 }

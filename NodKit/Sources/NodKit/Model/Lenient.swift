@@ -27,6 +27,6 @@ extension LenientArray: Equatable where T: Equatable {}
 
 extension KeyedDecodingContainer {
     public func decode<T>(_ type: LenientArray<T>.Type, forKey key: Key) throws -> LenientArray<T> {
-        try decodeIfPresent(type, forKey: key) ?? LenientArray()
+        ((try? decodeIfPresent(type, forKey: key)) ?? nil) ?? LenientArray()
     }
 }

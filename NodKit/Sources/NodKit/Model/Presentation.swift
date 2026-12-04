@@ -141,7 +141,7 @@ public enum Presentation: Decodable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let keys = try decoder.container(keyedBy: Keys.self)
-        let type = try keys.decode(String.self, forKey: .type)
+        let type = (try? keys.decode(String.self, forKey: .type)) ?? ""
         do {
             switch type {
             case "draft": self = .draft(try Draft(from: decoder))

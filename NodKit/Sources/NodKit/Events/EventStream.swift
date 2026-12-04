@@ -61,6 +61,11 @@ public struct URLSessionEventSource: EventSource {
             for e in parser.feed(String(decoding: head, as: UTF8.self)) { continuation.yield(e) }
         }
 
+        func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse,
+                        newRequest: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+
         func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
             continuation.finish(throwing: error.map { NodError.unreachable($0.localizedDescription) }
                 ?? NodError.unreachable("Event stream closed."))

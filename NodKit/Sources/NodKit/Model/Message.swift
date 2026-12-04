@@ -65,6 +65,31 @@ public struct Message: Decodable, Identifiable, Equatable, Sendable {
     public var streamId: String?
     public var replyTo: ReplyRef?
     public var audioCaption: String?
+
+    private enum Keys: String, CodingKey {
+        case id, role, text, displayText, turnId, createdAt, attachments, presentation, approval
+        case answerChoices, interaction, streamId, replyTo, audioCaption
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(String.self, forKey: .id)
+        role = try c.decode(Role.self, forKey: .role)
+        text = try c.decode(String.self, forKey: .text)
+        displayText = try? c.decodeIfPresent(String.self, forKey: .displayText)
+        turnId = try? c.decodeIfPresent(String.self, forKey: .turnId)
+        createdAt = try c.decode(String.self, forKey: .createdAt)
+        _attachments = try c.decode(LenientArray<Artifact>.self, forKey: .attachments)
+        let hasPresentation = c.contains(.presentation) && ((try? c.decodeNil(forKey: .presentation)) == false)
+        presentation = (try? c.decodeIfPresent(Presentation.self, forKey: .presentation))
+            ?? (hasPresentation ? Presentation.unknown(type: "") : nil)
+        approval = try? c.decodeIfPresent(Approval.self, forKey: .approval)
+        answerChoices = try? c.decodeIfPresent(AnswerChoices.self, forKey: .answerChoices)
+        interaction = try? c.decodeIfPresent(Interaction.self, forKey: .interaction)
+        streamId = try? c.decodeIfPresent(String.self, forKey: .streamId)
+        replyTo = try? c.decodeIfPresent(ReplyRef.self, forKey: .replyTo)
+        audioCaption = try? c.decodeIfPresent(String.self, forKey: .audioCaption)
+    }
 }
 
 public struct MessagePage: Decodable, Sendable {

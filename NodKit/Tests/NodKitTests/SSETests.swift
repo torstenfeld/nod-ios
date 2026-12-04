@@ -32,4 +32,27 @@ final class SSETests: XCTestCase {
         XCTAssertEqual((0..<7).map { b.delay(attempt: $0) }, [1, 2, 4, 8, 16, 30, 30].map { Duration.seconds($0) })
         XCTAssertEqual(b.delay(attempt: 500), .seconds(30))
     }
+
+    func testParsesCRLF() {
+        var p = SSEParser()
+        XCTAssertEqual(p.feed("data: {\"type\":\"refresh\"}\r\n\r\n"), [.refresh])
+    }
+
+    func testMultiLineDataJoined() {
+        var p = SSEParser()
+        XCTAssertEqual(p.feed("data: {\"type\":\ndata: \"refresh\"}\n\n"), [.refresh])
+    }
+
+    func testDoneDeltaWithEmptyText() {
+        var p = SSEParser()
+        XCTAssertEqual(p.feed("data: {\"type\":\"delta\",\"threadId\":\"t\",\"turnId\":\"u\",\"text\":\"\",\"streamId\":\"s\",\"done\":true}\n\n"),
+                       [.delta(Delta(threadId: "t", turnId: "u", text: "", streamId: "s", done: true))])
+    }
+
+    func testCRSplitAcrossChunks() {
+        var p = SSEParser()
+        XCTAssertEqual(p.feed("data: {\"type\":\"refresh\"}\r"), [])
+        XCTAssertEqual(p.feed("\n\r"), [])
+        XCTAssertEqual(p.feed("\n"), [.refresh])
+    }
 }

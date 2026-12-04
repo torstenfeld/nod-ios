@@ -2,11 +2,15 @@ import Foundation
 
 public struct SSEParser: Sendable {
     private var buffer = ""
+    private var carriedCR = false
 
     public init() {}
 
     public mutating func feed(_ chunk: String) -> [NodEvent] {
-        buffer += chunk.replacingOccurrences(of: "\r\n", with: "\n")
+        var text = (carriedCR ? "\r" : "") + chunk
+        carriedCR = text.hasSuffix("\r")
+        if carriedCR { text.removeLast() }
+        buffer += text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         var out: [NodEvent] = []
         while let r = buffer.range(of: "\n\n") {
             let block = buffer[..<r.lowerBound]

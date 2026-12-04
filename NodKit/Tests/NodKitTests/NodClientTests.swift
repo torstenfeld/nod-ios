@@ -106,4 +106,15 @@ final class NodClientTests: XCTestCase {
         let c = NodClient(config: ServerConfig(baseURL: url("http://nod.example"), token: "t"), transport: t)
         do { _ = try await c.health(); XCTFail() } catch { XCTAssertNil(t.last) }
     }
+
+    func testAccessRequestRejectsInsecureConfig() {
+        let c = NodClient(config: ServerConfig(baseURL: URL(string: "http://nod.example")!, token: "tok"), transport: FakeTransport())
+        XCTAssertThrowsError(try c.accessRequest())
+    }
+
+    func testDecodes403HostAsHostRejected() async {
+        let t = FakeTransport(); t.status = 403; t.body = Data(#"{"error":"This host is not permitted."}"#.utf8)
+        do { _ = try await make(t).health(); XCTFail() }
+        catch { XCTAssertEqual(error as? NodError, .hostRejected) }
+    }
 }
