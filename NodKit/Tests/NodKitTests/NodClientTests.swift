@@ -117,4 +117,23 @@ final class NodClientTests: XCTestCase {
         do { _ = try await make(t).health(); XCTFail() }
         catch { XCTAssertEqual(error as? NodError, .hostRejected) }
     }
+
+    func testArtifactDataSendsBearer() async throws {
+        let t = FakeTransport(); t.body = Data([1, 2, 3])
+        let data = try await make(t).artifactData(id: "a1")
+        XCTAssertEqual(data, Data([1, 2, 3]))
+        XCTAssertEqual(t.last?.url?.path, "/api/artifacts/a1")
+        XCTAssertEqual(t.last?.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
+    }
+
+    func testQuestionAnswerBodyCarriesChoicesAndReply() async throws {
+        let t = FakeTransport()
+        t.body = Data(#"{"threadId":"a","turnId":"b","messageId":"c"}"#.utf8)
+        _ = try await make(t).answerQuestion(messageId: "m1", choiceIds: ["o1"], text: "Ja", threadId: "th")
+        let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(t.last?.httpBody)) as? [String: Any])
+        XCTAssertEqual(obj["text"] as? String, "Ja")
+        XCTAssertEqual(obj["replyToMessageId"] as? String, "m1")
+        XCTAssertEqual((obj["questionAnswer"] as? [String: Any])?["choiceIds"] as? [String], ["o1"])
+        XCTAssertNil(obj["approvalAnswer"])
+    }
 }

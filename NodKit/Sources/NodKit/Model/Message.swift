@@ -61,6 +61,8 @@ public struct Message: Decodable, Identifiable, Equatable, Sendable {
     public var presentation: Presentation?
     public var approval: Approval?
     public var answerChoices: AnswerChoices?
+    /// Server-side: the question still waits for an answer (choices are live).
+    public var answerChoicesPending: Bool?
     public var interaction: Interaction?
     public var streamId: String?
     public var replyTo: ReplyRef?
@@ -68,7 +70,7 @@ public struct Message: Decodable, Identifiable, Equatable, Sendable {
 
     private enum Keys: String, CodingKey {
         case id, role, text, displayText, turnId, createdAt, attachments, presentation, approval
-        case answerChoices, interaction, streamId, replyTo, audioCaption
+        case answerChoices, answerChoicesPending, interaction, streamId, replyTo, audioCaption
     }
 
     public init(from decoder: Decoder) throws {
@@ -85,6 +87,7 @@ public struct Message: Decodable, Identifiable, Equatable, Sendable {
             ?? (hasPresentation ? Presentation.unknown(type: "") : nil)
         approval = try? c.decodeIfPresent(Approval.self, forKey: .approval)
         answerChoices = try? c.decodeIfPresent(AnswerChoices.self, forKey: .answerChoices)
+        answerChoicesPending = try? c.decodeIfPresent(Bool.self, forKey: .answerChoicesPending)
         interaction = try? c.decodeIfPresent(Interaction.self, forKey: .interaction)
         streamId = try? c.decodeIfPresent(String.self, forKey: .streamId)
         replyTo = try? c.decodeIfPresent(ReplyRef.self, forKey: .replyTo)

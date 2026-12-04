@@ -93,4 +93,9 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(state.threadId, "t")
         XCTAssertTrue(state.messages.isEmpty)
     }
+
+    func testAnswerChoicesPendingDecodes() throws {
+        let json = #"{"id":"m","role":"assistant","text":"?","createdAt":"x","attachments":[],"answerChoicesPending":true}"#
+        XCTAssertEqual(try decode(Message.self, Data(json.utf8)).answerChoicesPending, true)
+    }
 }

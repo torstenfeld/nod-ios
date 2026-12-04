@@ -48,6 +48,16 @@ public final class NodClient: Sendable {
             threadId: threadId))
     }
 
+    /// Reply to a question without an open interaction (what the web UI does for answer choices).
+    public func answerQuestion(messageId: String, choiceIds: [String], text: String, threadId: String)
+        async throws -> SubmitResponse
+    {
+        try await submit(MessageBody(
+            text: text, attachmentIds: nil, replyToMessageId: messageId, approvalAnswer: nil,
+            questionAnswer: .init(choiceIds: choiceIds),
+            clientMessageId: UUID().uuidString.lowercased(), threadId: threadId))
+    }
+
     public func selectInteraction(id: String, optionIds: [String]) async throws {
         _ = try await perform(try json("api/interactions/\(id)/select", ["optionIds": optionIds]))
     }
@@ -74,6 +84,10 @@ public final class NodClient: Sendable {
     public func tasks() async throws -> [NodTask] { try await get("api/tasks") }
     public func preferences() async throws -> Preferences { try await get("api/preferences") }
 
+    public func artifactData(id: String) async throws -> Data {
+        try await perform(request("api/artifacts/\(id)"))
+    }
+
     public func artifactURL(id: String) -> URL {
         config.baseURL.appendingPathComponent("api/artifacts/\(id)")
     }
@@ -87,10 +101,12 @@ public final class NodClient: Sendable {
 
     private struct MessageBody: Encodable {
         struct Approval: Encodable { var approvalId: String; var approved: Bool }
+        struct Question: Encodable { var choiceIds: [String] }
         var text: String
         var attachmentIds: [String]?
         var replyToMessageId: String?
         var approvalAnswer: Approval?
+        var questionAnswer: Question? = nil
         var clientMessageId: String
         var threadId: String
     }
