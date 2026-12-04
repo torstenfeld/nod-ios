@@ -1,0 +1,22 @@
+{
+  "id": "aaaaaaaa-0000-4000-8000-000000000001",
+  "role": "assistant",
+  "text": "Please approve",
+  "turnId": null,
+  "createdAt": "2026-12-04T10:00:00.000Z",
+  "attachments": [],
+  "approval": {
+    "id": "aaaaaaaa-0000-4000-8000-0000000000a1",
+    "state": "pending",
+    "title": "Send email",
+    "app": "Gmail",
+    "slug": "gmail",
+    "fields": [
+      {
+        "label": "To",
+        "value": "a@example.com"
+      }
+    ],
+    "body": "Hello"
+  }
+}

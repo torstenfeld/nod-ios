@@ -1,0 +1,1136 @@
+{
+  "messages": [
+    {
+      "id": "dd630239-ee2c-4681-ac9f-e1128e97a912",
+      "role": "assistant",
+      "text": "Example message 2",
+      "turnId": "40f7fe08-402e-4347-aa86-4af407c38c6f",
+      "createdAt": "2026-01-09T09:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "ebcef70f-7b20-4cfd-ac5c-73e9c99f96e0",
+      "suggestions": null,
+      "replyTo": {
+        "id": "8ee674ba-8cf4-4076-8f6e-7c5e3c7f3889",
+        "role": "user",
+        "text": "Example message 3",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "b8306495-5a00-4251-ae0c-3a7dc2482395",
+      "role": "user",
+      "text": "Example message 4",
+      "turnId": "6487676c-ee02-4cb8-bf10-155e9afd857b",
+      "createdAt": "2026-01-09T11:00:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 5",
+      "reactions": []
+    },
+    {
+      "id": "c62518a0-c623-4849-87c7-ea197b302a71",
+      "role": "assistant",
+      "text": "Example message 6",
+      "turnId": "6487676c-ee02-4cb8-bf10-155e9afd857b",
+      "createdAt": "2026-01-09T11:37:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "d5112c30-6cc1-46d2-b38b-3d570425fda6",
+      "role": "user",
+      "text": "Example message 7",
+      "turnId": "67d969b4-bbd1-4cef-9cb1-f88df1d82572",
+      "createdAt": "2026-01-09T12:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "dd630239-ee2c-4681-ac9f-e1128e97a912",
+      "suggestions": null,
+      "replyTo": {
+        "id": "dd630239-ee2c-4681-ac9f-e1128e97a912",
+        "role": "assistant",
+        "text": "Example message 8",
+        "isQuote": false
+      },
+      "displayText": "Example message 9",
+      "work": {
+        "kind": "task",
+        "id": "841921f8-1a70-4556-98aa-a3f150f6bedf",
+        "title": "Morning briefing",
+        "turnId": "67d969b4-bbd1-4cef-9cb1-f88df1d82572"
+      },
+      "reactions": []
+    },
+    {
+      "id": "cdbad953-b785-437e-8520-e86ee8324533",
+      "role": "assistant",
+      "text": "Example message 10",
+      "turnId": "d0ff0a00-7694-4505-ada7-ea88a871ed12",
+      "createdAt": "2026-01-09T13:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "c62518a0-c623-4849-87c7-ea197b302a71",
+      "suggestions": null,
+      "replyTo": {
+        "id": "b8306495-5a00-4251-ae0c-3a7dc2482395",
+        "role": "user",
+        "text": "Example message 11",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "50f654f6-152f-4411-8bbd-59d68331fcd6",
+      "role": "assistant",
+      "text": "Example message 12",
+      "turnId": "67d969b4-bbd1-4cef-9cb1-f88df1d82572",
+      "createdAt": "2026-01-09T14:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "ebcef70f-7b20-4cfd-ac5c-73e9c99f96e0",
+      "suggestions": null,
+      "replyTo": {
+        "id": "d5112c30-6cc1-46d2-b38b-3d570425fda6",
+        "role": "user",
+        "text": "Example message 13",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "8822c89b-7baf-4954-b8bd-7960c0bb5af1",
+      "role": "user",
+      "text": "Example message 14",
+      "turnId": "00ff3b4a-66e0-44e1-9bd2-c3c72e5b5386",
+      "createdAt": "2026-01-09T16:37:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "cdbad953-b785-437e-8520-e86ee8324533",
+      "suggestions": null,
+      "replyTo": {
+        "id": "cdbad953-b785-437e-8520-e86ee8324533",
+        "role": "assistant",
+        "text": "Example message 15",
+        "isQuote": false
+      },
+      "displayText": "Example message 16",
+      "work": {
+        "kind": "task",
+        "id": "3d4e2646-3bd9-408d-a2ff-3937f9eb0fed",
+        "title": "Weekly review",
+        "turnId": "00ff3b4a-66e0-44e1-9bd2-c3c72e5b5386"
+      },
+      "reactions": []
+    },
+    {
+      "id": "4e5f81e4-e434-4192-9234-133cc39a95f5",
+      "role": "assistant",
+      "text": "Example message 17",
+      "turnId": "00ff3b4a-66e0-44e1-9bd2-c3c72e5b5386",
+      "createdAt": "2026-01-09T17:15:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "c62518a0-c623-4849-87c7-ea197b302a71",
+      "suggestions": null,
+      "replyTo": {
+        "id": "8822c89b-7baf-4954-b8bd-7960c0bb5af1",
+        "role": "user",
+        "text": "Example message 18",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "072d4885-8fcf-4fa4-b1e6-7e3784c72525",
+      "role": "user",
+      "text": "Example message 19",
+      "turnId": "4245708c-3987-43fe-be7e-e169e42868f6",
+      "createdAt": "2026-01-09T18:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "4e5f81e4-e434-4192-9234-133cc39a95f5",
+      "suggestions": null,
+      "replyTo": {
+        "id": "4e5f81e4-e434-4192-9234-133cc39a95f5",
+        "role": "assistant",
+        "text": "Example message 20",
+        "isQuote": true
+      },
+      "displayText": "Example message 21",
+      "work": {
+        "kind": "task",
+        "id": "3d4e2646-3bd9-408d-a2ff-3937f9eb0fed",
+        "title": "Check the calendar",
+        "turnId": "4245708c-3987-43fe-be7e-e169e42868f6"
+      },
+      "reactions": []
+    },
+    {
+      "id": "1a90894f-34ad-44aa-8616-78db4a776bf6",
+      "role": "assistant",
+      "text": "Example message 22",
+      "turnId": "4245708c-3987-43fe-be7e-e169e42868f6",
+      "createdAt": "2026-01-09T19:07:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "approval": {
+        "id": "3a7ee2e6-9857-4d5b-8c73-69f1fe44f494",
+        "state": "expired",
+        "title": "Draft a reply",
+        "app": "",
+        "slug": "",
+        "decline": "Example decline reason",
+        "cardQuestion": "Example question 23"
+      },
+      "work": {
+        "kind": "task",
+        "id": "3d4e2646-3bd9-408d-a2ff-3937f9eb0fed",
+        "title": "Summarize the news"
+      },
+      "reactions": []
+    },
+    {
+      "id": "a01d9a93-b4c8-4f6c-b8f0-c93ef0131281",
+      "role": "user",
+      "text": "Example message 24",
+      "turnId": "3409022a-9435-4d96-a6c4-4557b07300fe",
+      "createdAt": "2026-01-09T19:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 25",
+      "work": {
+        "kind": "task",
+        "id": "3d4e2646-3bd9-408d-a2ff-3937f9eb0fed",
+        "title": "Plan the week",
+        "turnId": "da63ed9d-8563-489d-bf85-b52ce10fd978"
+      },
+      "reactions": []
+    },
+    {
+      "id": "41a50ea3-9f82-43ad-a2b7-999acfe1bc63",
+      "role": "assistant",
+      "text": "Example message 26",
+      "turnId": "da63ed9d-8563-489d-bf85-b52ce10fd978",
+      "createdAt": "2026-01-09T21:37:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "c62518a0-c623-4849-87c7-ea197b302a71",
+      "suggestions": null,
+      "replyTo": {
+        "id": "a01d9a93-b4c8-4f6c-b8f0-c93ef0131281",
+        "role": "user",
+        "text": "Example message 27",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "bbc7536e-5816-4c9e-9586-db18198d80c9",
+      "role": "user",
+      "text": "Example message 28",
+      "turnId": "ad7d5835-245b-40b8-bcb3-0faca729c098",
+      "createdAt": "2026-01-09T22:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 29",
+      "work": {
+        "kind": "task",
+        "id": "3d4e2646-3bd9-408d-a2ff-3937f9eb0fed",
+        "title": "Example task",
+        "turnId": "03e8ed4a-37c8-4de2-9d8d-a62168888a70"
+      },
+      "reactions": []
+    },
+    {
+      "id": "4c5baa86-13b3-465f-a044-44b89a20e3be",
+      "role": "assistant",
+      "text": "Example message 30",
+      "turnId": "03e8ed4a-37c8-4de2-9d8d-a62168888a70",
+      "createdAt": "2026-01-10T00:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "approval": {
+        "id": "7cf2f3c7-3bdb-4916-8ea2-611650c7dd7a",
+        "state": "done",
+        "title": "Morning briefing",
+        "app": "",
+        "slug": "",
+        "decline": "Example decline reason",
+        "cardQuestion": "Example question 31"
+      },
+      "work": {
+        "kind": "task",
+        "id": "3d4e2646-3bd9-408d-a2ff-3937f9eb0fed",
+        "title": "Weekly review"
+      },
+      "reactions": []
+    },
+    {
+      "id": "ceda05b0-ae24-4a63-b473-801033975c0d",
+      "role": "user",
+      "text": "Example message 32",
+      "turnId": "212312ce-8881-4892-b80b-619334fca3fa",
+      "createdAt": "2026-01-10T02:00:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "4c5baa86-13b3-465f-a044-44b89a20e3be",
+      "suggestions": null,
+      "replyTo": {
+        "id": "4c5baa86-13b3-465f-a044-44b89a20e3be",
+        "role": "assistant",
+        "text": "Example message 33",
+        "isQuote": false
+      },
+      "cardAnswer": true,
+      "reactions": []
+    },
+    {
+      "id": "b24bd542-ae95-4e5e-9e2a-69883276bc2c",
+      "role": "assistant",
+      "text": "Example message 34",
+      "turnId": "212312ce-8881-4892-b80b-619334fca3fa",
+      "createdAt": "2026-01-10T02:37:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "c62518a0-c623-4849-87c7-ea197b302a71",
+      "suggestions": null,
+      "replyTo": {
+        "id": "bbc7536e-5816-4c9e-9586-db18198d80c9",
+        "role": "user",
+        "text": "Example message 35",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "ab37b23d-c031-4ced-86aa-2691c368e777",
+      "role": "user",
+      "text": "Example message 36",
+      "turnId": "b8f0f2cf-5ef9-4329-888d-80eeaaba73d0",
+      "createdAt": "2026-01-10T04:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 37",
+      "reactions": []
+    },
+    {
+      "id": "b70deea8-c82c-44d5-b96a-974626117a12",
+      "role": "assistant",
+      "text": "Example message 38",
+      "turnId": "b8f0f2cf-5ef9-4329-888d-80eeaaba73d0",
+      "createdAt": "2026-01-10T05:07:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "7daf46e6-8e69-4b05-bf94-397e9f4b31bb",
+      "role": "assistant",
+      "text": "Example message 39",
+      "turnId": "c5df01a4-efc3-421a-8827-6c4aa06cf228",
+      "createdAt": "2026-01-10T06:22:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "b70deea8-c82c-44d5-b96a-974626117a12",
+      "suggestions": null,
+      "replyTo": {
+        "id": "ab37b23d-c031-4ced-86aa-2691c368e777",
+        "role": "user",
+        "text": "Example message 40",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "e66f22e1-db69-4e20-bc00-dd88c93d0094",
+      "role": "user",
+      "text": "Example message 41",
+      "turnId": "b0bc3814-716d-4147-88c4-e8b3fb5f5b1d",
+      "createdAt": "2026-01-10T08:15:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "88d5559a-8bff-4d52-903b-75dd9da796f1",
+      "role": "assistant",
+      "text": "Example message 42",
+      "turnId": "b0bc3814-716d-4147-88c4-e8b3fb5f5b1d",
+      "createdAt": "2026-01-10T08:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "e5103c2e-fa14-4755-adf0-606a81878731",
+      "role": "assistant",
+      "text": "Example message 43",
+      "turnId": "5254f6db-2197-49b0-bf5f-23cd25205f73",
+      "createdAt": "2026-01-10T10:07:30.000Z",
+      "attachments": [],
+      "streamId": "e2ec2afc-187e-4448-affc-7b431da2c494",
+      "reaction": null,
+      "replyToMessageId": "88d5559a-8bff-4d52-903b-75dd9da796f1",
+      "suggestions": null,
+      "replyTo": {
+        "id": "e66f22e1-db69-4e20-bc00-dd88c93d0094",
+        "role": "user",
+        "text": "Example message 44",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "04c2d1df-e1ee-4c61-b915-7ecc73298e37",
+      "role": "user",
+      "text": "Example message 45",
+      "turnId": "2b27f904-7284-4030-9a8e-6a20654d3d12",
+      "createdAt": "2026-01-10T11:22:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "work": {
+        "kind": "task",
+        "id": "1a3474d4-99f8-4fdb-bbda-bf8a61282b0a",
+        "title": "Check the calendar",
+        "turnId": "b548e72a-1001-43b4-858e-fe9b8c47013c"
+      },
+      "reactions": []
+    },
+    {
+      "id": "5f0fa0fb-4d86-4974-b670-23af79c76e9c",
+      "role": "assistant",
+      "text": "Example message 46",
+      "turnId": "b548e72a-1001-43b4-858e-fe9b8c47013c",
+      "createdAt": "2026-01-10T12:37:30.000Z",
+      "attachments": [],
+      "streamId": "e95ba5ad-d448-44b8-b50e-8a8cb37058e4",
+      "reaction": null,
+      "replyToMessageId": "88d5559a-8bff-4d52-903b-75dd9da796f1",
+      "suggestions": null,
+      "replyTo": {
+        "id": "04c2d1df-e1ee-4c61-b915-7ecc73298e37",
+        "role": "user",
+        "text": "Example message 47",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "c05f93bb-a614-41a4-8b0b-a4ee922907a7",
+      "role": "user",
+      "text": "Example message 48",
+      "turnId": "6384e0b3-7b55-4bcb-91f1-20682cc85dc0",
+      "createdAt": "2026-01-10T14:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "work": {
+        "kind": "task",
+        "id": "1a3474d4-99f8-4fdb-bbda-bf8a61282b0a",
+        "title": "Draft a reply",
+        "turnId": "3fb99af7-cb0e-43ac-a4d1-6383b0e0ac2f"
+      },
+      "reactions": []
+    },
+    {
+      "id": "7cad5871-d1f2-4df3-872e-f6d105c06c2a",
+      "role": "assistant",
+      "text": "Example message 49",
+      "turnId": "3fb99af7-cb0e-43ac-a4d1-6383b0e0ac2f",
+      "createdAt": "2026-01-10T16:22:30.000Z",
+      "attachments": [],
+      "streamId": "07dabf57-e14d-4cc1-ae1d-4686c28c212f",
+      "reaction": null,
+      "replyToMessageId": "88d5559a-8bff-4d52-903b-75dd9da796f1",
+      "suggestions": null,
+      "replyTo": {
+        "id": "c05f93bb-a614-41a4-8b0b-a4ee922907a7",
+        "role": "user",
+        "text": "Example message 50",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "14905101-fa51-4801-9faa-544fb769cccc",
+      "role": "assistant",
+      "text": "Example message 51",
+      "turnId": "c1bac4ef-726b-461a-9baa-1931c2685259",
+      "createdAt": "2026-01-10T18:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "29fddedd-8f99-40b8-9d22-248483d9daf7",
+      "role": "assistant",
+      "text": "Example message 52",
+      "turnId": "ae663f0d-707b-40fe-b3b2-b30cfc6a052e",
+      "createdAt": "2026-01-10T20:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "59c32331-1257-49c1-9f5b-f81fa800313f",
+      "role": "user",
+      "text": "Example message 53",
+      "turnId": "54c9b377-9cdb-4d10-a35a-d20aa73c0ab4",
+      "createdAt": "2026-01-10T23:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 54",
+      "reactions": []
+    },
+    {
+      "id": "3387294d-d780-4ebd-86b9-6d0eff755e2a",
+      "role": "assistant",
+      "text": "Example message 55",
+      "turnId": "54c9b377-9cdb-4d10-a35a-d20aa73c0ab4",
+      "createdAt": "2026-01-11T00:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "5671b050-43c6-4fe1-961b-b6328ade00c8",
+      "role": "assistant",
+      "text": "Example message 56",
+      "turnId": "7a6b7390-39db-49c7-9df9-52c0361feab7",
+      "createdAt": "2026-01-11T01:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "3387294d-d780-4ebd-86b9-6d0eff755e2a",
+      "suggestions": null,
+      "replyTo": {
+        "id": "59c32331-1257-49c1-9f5b-f81fa800313f",
+        "role": "user",
+        "text": "Example message 57",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "d8685fae-e505-47e5-a1a3-97e01b399179",
+      "role": "user",
+      "text": "Example message 58",
+      "turnId": "ff47302e-0738-47b5-9893-1637676fcbe9",
+      "createdAt": "2026-01-11T03:00:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 59",
+      "work": {
+        "kind": "task",
+        "id": "fbcd7d9a-68f9-480a-a1b2-fecba1309fcd",
+        "title": "Summarize the news",
+        "turnId": "7a8bdf04-4c51-4c95-97ae-692d37d8074a"
+      },
+      "reactions": []
+    },
+    {
+      "id": "3db732e5-399c-4792-87a8-8ee8582e3e7e",
+      "role": "assistant",
+      "text": "Example message 60",
+      "turnId": "7a8bdf04-4c51-4c95-97ae-692d37d8074a",
+      "createdAt": "2026-01-11T04:15:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "3387294d-d780-4ebd-86b9-6d0eff755e2a",
+      "suggestions": null,
+      "replyTo": {
+        "id": "d8685fae-e505-47e5-a1a3-97e01b399179",
+        "role": "user",
+        "text": "Example message 61",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "dd9c74e9-b9a8-46d4-8090-7e043e4cd418",
+      "role": "user",
+      "text": "Example message 62",
+      "turnId": "7b94981e-6623-47d0-8121-44563f46f29b",
+      "createdAt": "2026-01-11T06:07:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "work": {
+        "kind": "task",
+        "id": "fbcd7d9a-68f9-480a-a1b2-fecba1309fcd",
+        "title": "Plan the week",
+        "turnId": "1f655bde-673a-4998-b55a-d7650323749b"
+      },
+      "reactions": []
+    },
+    {
+      "id": "2a7cd590-ab78-42f3-b511-c84798ead459",
+      "role": "assistant",
+      "text": "Example message 63",
+      "turnId": "1f655bde-673a-4998-b55a-d7650323749b",
+      "createdAt": "2026-01-11T08:00:00.000Z",
+      "attachments": [],
+      "streamId": "6b721163-3cdb-42c0-8778-82ea436aab0b",
+      "reaction": null,
+      "replyToMessageId": "3387294d-d780-4ebd-86b9-6d0eff755e2a",
+      "suggestions": null,
+      "replyTo": {
+        "id": "dd9c74e9-b9a8-46d4-8090-7e043e4cd418",
+        "role": "user",
+        "text": "Example message 64",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "54c25f6b-d0d2-4845-b15e-9e1da8c07c1a",
+      "role": "user",
+      "text": "Example message 65",
+      "turnId": "c9e9f6c4-e03c-48b8-b478-d264a331c042",
+      "createdAt": "2026-01-11T09:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 66",
+      "reactions": []
+    },
+    {
+      "id": "bcee1eeb-aae2-4f27-9893-33598c69d1d4",
+      "role": "assistant",
+      "text": "Example message 67",
+      "turnId": "c9e9f6c4-e03c-48b8-b478-d264a331c042",
+      "createdAt": "2026-01-11T10:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "cc5654cb-d06a-4326-b273-65b089ed5cd0",
+      "role": "assistant",
+      "text": "Example message 68",
+      "turnId": "a1c4820c-ec27-4ecb-b7c0-050502343ff0",
+      "createdAt": "2026-01-11T11:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "bcee1eeb-aae2-4f27-9893-33598c69d1d4",
+      "suggestions": null,
+      "replyTo": {
+        "id": "54c25f6b-d0d2-4845-b15e-9e1da8c07c1a",
+        "role": "user",
+        "text": "Example message 69",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "ab3321fb-7a51-4432-aa6e-1e98e346ab17",
+      "role": "assistant",
+      "text": "Example message 70",
+      "turnId": "b5e463a9-7520-4006-b699-237421670139",
+      "createdAt": "2026-01-11T14:15:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "4766bf4d-9d4a-4aa3-b59f-39f87e43502b",
+      "role": "user",
+      "text": "Example message 71",
+      "turnId": "750f1eee-7951-4961-851a-d862c8d02c28",
+      "createdAt": "2026-01-11T15:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 72",
+      "reactions": []
+    },
+    {
+      "id": "1d3a910f-f33f-46b7-a2c8-7a4051206ba6",
+      "role": "assistant",
+      "text": "Example message 73",
+      "turnId": "750f1eee-7951-4961-851a-d862c8d02c28",
+      "createdAt": "2026-01-11T16:07:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "38338f80-b148-4876-984a-1dd53a808af9",
+      "role": "assistant",
+      "text": "Example message 74",
+      "turnId": "ac4859a3-e845-4fd2-9b1a-d3d907629ec4",
+      "createdAt": "2026-01-11T17:22:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "1d3a910f-f33f-46b7-a2c8-7a4051206ba6",
+      "suggestions": null,
+      "replyTo": {
+        "id": "4766bf4d-9d4a-4aa3-b59f-39f87e43502b",
+        "role": "user",
+        "text": "Example message 75",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "8e355538-9d69-4f4f-a3eb-a81605c63d16",
+      "role": "user",
+      "text": "Example message 76",
+      "turnId": "fadc4f61-5000-4d99-8690-60c0a28c32bf",
+      "createdAt": "2026-01-11T18:37:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 77",
+      "work": {
+        "kind": "task",
+        "id": "749797ac-1376-4c52-823c-9ef2f1143878",
+        "title": "Example task",
+        "turnId": "9c921f2b-2212-483a-a150-b9207ff3e1f2"
+      },
+      "reactions": []
+    },
+    {
+      "id": "45a1ff59-7b6b-440b-984f-2b495021785e",
+      "role": "assistant",
+      "text": "Example message 78",
+      "turnId": "9c921f2b-2212-483a-a150-b9207ff3e1f2",
+      "createdAt": "2026-01-11T20:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "1d3a910f-f33f-46b7-a2c8-7a4051206ba6",
+      "suggestions": null,
+      "replyTo": {
+        "id": "8e355538-9d69-4f4f-a3eb-a81605c63d16",
+        "role": "user",
+        "text": "Example message 79",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "3c2682b6-0ce2-4363-b6de-3711b81d08d6",
+      "role": "user",
+      "text": "Example message 80",
+      "turnId": "6524361d-8311-4dda-b2bf-8faaea13e2d5",
+      "createdAt": "2026-01-11T21:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "displayText": "Example message 81",
+      "work": {
+        "kind": "task",
+        "id": "749797ac-1376-4c52-823c-9ef2f1143878",
+        "title": "Morning briefing",
+        "turnId": "41538f39-343f-4491-9596-23a8d3a83f9f"
+      },
+      "reactions": []
+    },
+    {
+      "id": "61804160-96f0-4ea7-b273-48f1876d67cf",
+      "role": "user",
+      "text": "Example message 82",
+      "turnId": "854e6a1c-8858-43ed-99f7-58b387a8f6a2",
+      "createdAt": "2026-01-11T23:37:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "05330e86-36e4-4e71-a61b-a568b5b8e6a3",
+      "role": "assistant",
+      "text": "Example message 83",
+      "turnId": "41538f39-343f-4491-9596-23a8d3a83f9f",
+      "createdAt": "2026-01-12T00:15:00.000Z",
+      "attachments": [],
+      "streamId": "7ad43197-4045-456d-bafa-5be51e1e2cf4",
+      "reaction": null,
+      "replyToMessageId": "1d3a910f-f33f-46b7-a2c8-7a4051206ba6",
+      "suggestions": null,
+      "replyTo": {
+        "id": "3c2682b6-0ce2-4363-b6de-3711b81d08d6",
+        "role": "user",
+        "text": "Example message 84",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "23f843d5-37d5-49cb-9a1d-6b26ce514c27",
+      "role": "assistant",
+      "text": "Example message 85",
+      "turnId": "854e6a1c-8858-43ed-99f7-58b387a8f6a2",
+      "createdAt": "2026-01-12T02:07:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "1f22b8dc-991c-4537-be24-ebf07e18c1f1",
+      "role": "user",
+      "text": "Example message 86",
+      "turnId": "a004231a-aa4b-4713-bfcf-622f9489098b",
+      "createdAt": "2026-01-12T03:22:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "work": {
+        "kind": "task",
+        "id": "8d6f3020-8347-48b0-95da-2c59aa3ac0ce",
+        "title": "Weekly review",
+        "turnId": "e29a2a0f-b400-4701-8b4f-b1f5dfb2d65a"
+      },
+      "reactions": []
+    },
+    {
+      "id": "466fc3a2-d663-4e81-8577-d80345160ba4",
+      "role": "assistant",
+      "text": "Example message 87",
+      "turnId": "67f68be7-2a74-4d0b-a9ad-318287252e1f",
+      "createdAt": "2026-01-12T05:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "23f843d5-37d5-49cb-9a1d-6b26ce514c27",
+      "suggestions": null,
+      "replyTo": {
+        "id": "1f22b8dc-991c-4537-be24-ebf07e18c1f1",
+        "role": "user",
+        "text": "Example message 88",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "76c77ff1-2e84-4184-9c3d-e6627ec56be3",
+      "role": "user",
+      "text": "Example message 89",
+      "turnId": "1db01680-9ef5-4fc9-9396-a23cc2a1e4bf",
+      "createdAt": "2026-01-12T07:45:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "fed3d148-9efe-41f5-bbda-7a69e5076ee1",
+      "role": "assistant",
+      "text": "Example message 90",
+      "turnId": "1db01680-9ef5-4fc9-9396-a23cc2a1e4bf",
+      "createdAt": "2026-01-12T08:22:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "answerChoices": {
+        "options": [
+          {
+            "label": "Example label 91",
+            "id": "0992e87b-8822-4503-b80f-08e42dd90e6a"
+          },
+          {
+            "label": "Example label 92",
+            "id": "70cff1c8-7007-42e1-9bb4-0ac34ae5162e"
+          }
+        ],
+        "multiple": false
+      },
+      "answerChoicesPending": false,
+      "choiceAnswer": {
+        "choiceIds": [
+          "0992e87b-8822-4503-b80f-08e42dd90e6a"
+        ]
+      },
+      "interaction": {
+        "id": "6e9a2ce6-7ec6-4198-96cb-3d2100ee86d1",
+        "status": "fulfilled",
+        "selectedOptionIds": [
+          "0992e87b-8822-4503-b80f-08e42dd90e6a"
+        ]
+      },
+      "reactions": []
+    },
+    {
+      "id": "e02d2bb8-2a10-42dd-9b39-36f6f384d5b4",
+      "role": "user",
+      "text": "Example message 93",
+      "turnId": "6becb3c9-1895-4446-96c4-73ee72d798c6",
+      "createdAt": "2026-01-12T09:00:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "fed3d148-9efe-41f5-bbda-7a69e5076ee1",
+      "suggestions": null,
+      "replyTo": {
+        "id": "fed3d148-9efe-41f5-bbda-7a69e5076ee1",
+        "role": "assistant",
+        "text": "Example message 94",
+        "isQuote": false
+      },
+      "cardAnswer": true,
+      "reactions": []
+    },
+    {
+      "id": "d87c28b6-bb29-4af6-bff7-8a608f164b5a",
+      "role": "assistant",
+      "text": "Example message 95",
+      "turnId": "6becb3c9-1895-4446-96c4-73ee72d798c6",
+      "createdAt": "2026-01-12T09:37:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "ab0469a5-c2ba-4ff7-b9d4-9080df2db07e",
+      "role": "assistant",
+      "text": "Example message 96",
+      "turnId": "023e78c8-d29d-47ae-947d-4fa972a911bd",
+      "createdAt": "2026-01-12T10:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": "d87c28b6-bb29-4af6-bff7-8a608f164b5a",
+      "suggestions": null,
+      "replyTo": {
+        "id": "e02d2bb8-2a10-42dd-9b39-36f6f384d5b4",
+        "role": "user",
+        "text": "Example message 97",
+        "isQuote": false
+      },
+      "reactions": []
+    },
+    {
+      "id": "6b0d5444-9c58-4ca3-8b05-cd8d517333ad",
+      "role": "assistant",
+      "text": "Example message 98",
+      "turnId": "e96e5a9d-c7d9-4448-b019-a0ae60461216",
+      "createdAt": "2026-01-12T14:00:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "f3f04067-4e59-4b79-ad64-8b00d2f599a0",
+      "role": "user",
+      "text": "Example message 99",
+      "turnId": "479aac90-e7c4-432d-8163-7ebd725a044b",
+      "createdAt": "2026-01-12T15:15:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "2ba69b61-2fb9-475d-9286-90dd651ddde1",
+      "role": "assistant",
+      "text": "Example message 100",
+      "turnId": "479aac90-e7c4-432d-8163-7ebd725a044b",
+      "createdAt": "2026-01-12T15:52:30.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "answerChoices": {
+        "options": [
+          {
+            "label": "Example label 101",
+            "id": "b6f3d5d8-52c0-4f06-baa6-d9d6ddb8e51c"
+          },
+          {
+            "label": "Example label 102",
+            "id": "b46ca13d-96bf-444f-9aac-059484921c6c"
+          },
+          {
+            "label": "Example label 103",
+            "id": "ca7dfd5d-19d2-4e88-88f1-def6bb3a9200"
+          },
+          {
+            "label": "Example label 104",
+            "id": "f9afcd5a-b256-4cc7-827d-ffa5ddecf45f"
+          },
+          {
+            "label": "Example label 105",
+            "id": "b45374ae-64da-4a2e-b97f-d79adac1f40d"
+          }
+        ],
+        "multiple": true
+      },
+      "answerChoicesPending": false,
+      "interaction": {
+        "id": "4d0cc681-12b5-44ff-91e3-74aa9f55d94e",
+        "status": "superseded"
+      },
+      "reactions": []
+    },
+    {
+      "id": "1bd3cbce-7ffc-4075-8bc3-747ccd686deb",
+      "role": "user",
+      "text": "Example message 106",
+      "turnId": "a2e19158-4e62-4c1b-899e-7780efe15a39",
+      "createdAt": "2026-01-12T16:30:00.000Z",
+      "attachments": [],
+      "streamId": null,
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    },
+    {
+      "id": "31677ba0-5257-4de0-949c-d5401aa941a4",
+      "role": "assistant",
+      "text": "Example message 107",
+      "turnId": "a2e19158-4e62-4c1b-899e-7780efe15a39",
+      "createdAt": "2026-01-12T17:07:30.000Z",
+      "attachments": [],
+      "streamId": "a3c6d39f-9172-4ca2-bccb-949b4aa1f4e0",
+      "reaction": null,
+      "replyToMessageId": null,
+      "suggestions": null,
+      "replyTo": null,
+      "reactions": []
+    }
+  ],
+  "hasMore": true
+}

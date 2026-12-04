@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "title": "Synthetic draft",
+  "sources": [],
+  "type": "draft",
+  "status": "draft",
+  "to": [
+    "a@example.com"
+  ],
+  "subject": "Hi",
+  "body": "Hello"
+}

@@ -9,7 +9,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "NodKit"),
-        .testTarget(name: "NodKitTests", dependencies: ["NodKit"]),
+        .testTarget(
+            name: "NodKitTests",
+            dependencies: ["NodKit"],
+            resources: [.copy("Fixtures")]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

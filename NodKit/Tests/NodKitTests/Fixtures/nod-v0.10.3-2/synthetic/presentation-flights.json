@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "title": "Synthetic flights",
+  "sources": [],
+  "type": "flights",
+  "options": [
+    {
+      "id": "o1",
+      "journeys": [
+        {
+          "id": "j1",
+          "label": "Out",
+          "segments": [
+            {
+              "airline": "X",
+              "departure": {
+                "airport": "BER",
+                "time": "10:00"
+              },
+              "arrival": {
+                "airport": "LHR",
+                "time": "11:00"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "title": "Synthetic schedule-run",
+  "sources": [],
+  "type": "schedule-run",
+  "scheduleId": "6e3c465f-6c71-474c-a944-26eaf00c451c",
+  "revision": 0,
+  "outcome": "ran",
+  "dueAt": "2026-01-08T07:00:00.000Z",
+  "startedAt": "2026-01-08T07:00:01.000Z",
+  "skipped": [],
+  "timeZone": "Europe/Berlin"
+}
