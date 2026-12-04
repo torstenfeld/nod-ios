@@ -45,7 +45,7 @@ struct CardBox<Content: View>: View {
                                 Label(source.label, systemImage: "link").lineLimit(1)
                             }
                             .font(.footnote)
-                            .frame(minHeight: 32)
+                            .frame(minHeight: 44)
                         }
                     }
                 }

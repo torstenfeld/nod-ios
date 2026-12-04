@@ -210,11 +210,9 @@ final class AppModel: ObservableObject {
             if let interaction = message.interaction, interaction.status == .open {
                 try await client.selectInteraction(id: interaction.id, optionIds: optionIds)
             } else {
-                let text = choices.options.filter { optionIds.contains($0.id) }
-                    .map { o in o.description.map { "\(o.label): \($0)" } ?? o.label }
-                    .joined(separator: "\n")
                 _ = try await client.answerQuestion(
-                    messageId: message.id, choiceIds: optionIds, text: text, threadId: snapshot.threadId)
+                    messageId: message.id, choiceIds: optionIds,
+                    text: choices.answerText(optionIds: optionIds), threadId: snapshot.threadId)
             }
         } catch NodError.conflict(let code, let reason) {
             try? await refresh()
@@ -260,16 +258,18 @@ final class AppModel: ObservableObject {
     /// Picked files are copied here before they go into the outbox (which reads them at flush time).
     static var stagingDirectory: URL { AppGroup.directory.appendingPathComponent("attachments", isDirectory: true) }
 
-    func loadEarlier() {
-        guard let client, let oldest = snapshot.messages.first else { return }
+    /// Returns an error text, nil on success.
+    func loadEarlier() async -> String? {
+        guard let client, let oldest = snapshot.messages.first else { return nil }
         let threadId = snapshot.threadId
-        Task {
-            guard let page = try? await client.messages(
-                before: oldest.createdAt, beforeId: oldest.id, threadId: threadId),
-                client === self.client, snapshot.threadId == threadId
-            else { return }
+        do {
+            let page = try await client.messages(before: oldest.createdAt, beforeId: oldest.id, threadId: threadId)
+            guard client === self.client, snapshot.threadId == threadId else { return nil }
             snapshot = ChatReducer.appendEarlier(page.messages, to: snapshot)
             hasEarlier = page.hasMore
+            return nil
+        } catch {
+            return Self.describe(error)
         }
     }
 

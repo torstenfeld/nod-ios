@@ -5,6 +5,9 @@ struct ChatView: View {
     @EnvironmentObject private var model: AppModel
     @State private var anchorId: String?
     @State private var voiceSheet = false
+    @State private var loadingEarlier = false
+    @State private var earlierError: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let bottomID = "chat-bottom"
 
     var body: some View {
@@ -17,9 +20,12 @@ struct ChatView: View {
                     .scrollDismissesKeyboard(.interactively)
                     .modifier(BottomAnchor())
                     .onAppear { proxy.scrollTo(bottomID, anchor: .bottom) }
-                    .onChange(of: scrollKey) { _ in
-                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(bottomID, anchor: .bottom) }
+                    .onChange(of: arrivalKey) { _ in
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                            proxy.scrollTo(bottomID, anchor: .bottom)
+                        }
                     }
+                    .onChange(of: growthKey) { _ in proxy.scrollTo(bottomID, anchor: .bottom) }
                     .onChange(of: model.snapshot.messages.first?.id) { _ in
                         guard let anchorId else { return }
                         proxy.scrollTo(anchorId, anchor: .top)
@@ -52,10 +58,19 @@ struct ChatView: View {
         let snapshot = model.snapshot
         return LazyVStack(spacing: 6) {
             if model.hasEarlier {
-                Button("Ältere laden", action: loadEarlier)
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .padding(.vertical, 8)
+                Button(action: loadEarlier) {
+                    if loadingEarlier { ProgressView() } else { Text("Ältere laden") }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .disabled(loadingEarlier)
+                .padding(.vertical, 4)
+                if let earlierError {
+                    Label(earlierError, systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
             }
             ForEach(Array(list.enumerated()), id: \.element.id) { index, message in
                 MessageRow(
@@ -85,15 +100,26 @@ struct ChatView: View {
         .padding(.vertical, 8)
     }
 
-    /// Changes whenever the bottom of the conversation grows.
-    private var scrollKey: String {
-        let s = model.snapshot
-        return "\(s.messages.last?.id ?? "")|\(s.pending.count)|\(s.streaming.values.reduce(0) { $0 + $1.text.count })|\(s.working)"
+    /// A new message or outbox entry: scroll with animation.
+    private var arrivalKey: String {
+        "\(model.snapshot.messages.last?.id ?? "")|\(model.snapshot.pending.count)"
+    }
+
+    /// Streaming growth and the working line: follow without animation (one per delta).
+    private var growthKey: String {
+        "\(model.snapshot.streaming.values.reduce(0) { $0 + $1.text.count })|\(model.snapshot.working)"
     }
 
     private func loadEarlier() {
+        guard !loadingEarlier else { return }
         anchorId = model.snapshot.messages.first?.id
-        model.loadEarlier()
+        loadingEarlier = true
+        earlierError = nil
+        Task {
+            earlierError = await model.loadEarlier()
+            if earlierError != nil { anchorId = nil }
+            loadingEarlier = false
+        }
     }
 }
 
