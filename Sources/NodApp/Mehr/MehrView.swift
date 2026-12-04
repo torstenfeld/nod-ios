@@ -9,7 +9,7 @@ struct MehrView: View {
         NavigationStack {
             List {
                 Section("Einstellungen") {
-                    LabeledContent("Server", value: model.config?.baseURL.host ?? "–")
+                    LabeledContent("Server", value: model.config?.baseURL.absoluteString ?? "–")
                     NavigationLink("Token") { SettingsView() }
                     Button("Abmelden", role: .destructive) { confirmSignOut = true }
                 }

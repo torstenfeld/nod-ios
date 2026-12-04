@@ -25,8 +25,8 @@ enum Keychain {
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         if let group = AppGroup.id { q[kSecAttrAccessGroup as String] = group }
         var status = SecItemAdd(q as CFDictionary, nil)
-        if status == errSecMissingEntitlement {
-            // The app-group entitlement did not survive signing: fall back to the app's own keychain group.
+        if status != errSecSuccess, q[kSecAttrAccessGroup as String] != nil {
+            // Usually -34018: the app-group entitlement did not survive signing; use the app's own keychain group.
             q.removeValue(forKey: kSecAttrAccessGroup as String)
             status = SecItemAdd(q as CFDictionary, nil)
         }

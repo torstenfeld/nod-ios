@@ -126,6 +126,7 @@ final class AppModel: ObservableObject {
     private func refresh() async throws {
         guard let client else { return }
         let state = try await client.state()
+        guard client === self.client else { return }  // signed out or switched server meanwhile
         snapshot = ChatReducer.apply(state: state, to: snapshot)
         hasEarlier = state.hasEarlierMessages
         await syncPending()
@@ -164,7 +165,7 @@ final class AppModel: ObservableObject {
         Task {
             guard let page = try? await client.messages(
                 before: oldest.createdAt, beforeId: oldest.id, threadId: threadId),
-                snapshot.threadId == threadId
+                client === self.client, snapshot.threadId == threadId
             else { return }
             snapshot = ChatReducer.appendEarlier(page.messages, to: snapshot)
             hasEarlier = page.hasMore
