@@ -49,9 +49,9 @@ final class VoiceController: ObservableObject {
 
     func begin() async {
         guard !running, !ended else { return }
-        if let reason = SpeechRecognizer.unavailableReason() { notice = reason; return }
         if let denied = await SpeechRecognizer.requestPermissions() { notice = denied; return }
         guard !ended else { return }
+        if let reason = SpeechRecognizer.unavailableReason() { notice = reason; return }
         do {
             try Self.activateSession()
             try recognizer.startEngine()
