@@ -34,7 +34,7 @@ final class VoiceLoopTests: XCTestCase {
         var v = VoiceLoop(state: .listening)
         XCTAssertEqual(v.handle(.partial("   ")), [])
         XCTAssertEqual(v.handle(.silence(.seconds(5))), [])
-        XCTAssertEqual(v.handle(.final("  ")), [])
+        XCTAssertEqual(v.handle(.final("  ")), [.startRecognizer])
         XCTAssertEqual(v.state, .listening)
         v.state = .hearing(partial: " ")
         XCTAssertEqual(v.handle(.silence(.seconds(5))), [])
@@ -78,5 +78,23 @@ final class VoiceLoopTests: XCTestCase {
         XCTAssertEqual(v.handle(.start), [])
         XCTAssertEqual(v.handle(.speechFinished), [])
         XCTAssertEqual(v.state, .waiting(turnId: "t"))
+    }
+
+    func testBlankReplyReturnsToListening() {
+        var v = VoiceLoop(state: .waiting(turnId: "t"))
+        XCTAssertEqual(v.handle(.replyArrived(messageId: "m", text: "  ")), [.startRecognizer])
+        XCTAssertEqual(v.state, .listening)
+    }
+
+    func testBlankFinalUsesPartial() {
+        var v = VoiceLoop(state: .hearing(partial: "hallo"))
+        XCTAssertEqual(v.handle(.final("")), [.stopRecognizer, .send("hallo")])
+        XCTAssertEqual(v.state, .sending("hallo"))
+    }
+
+    func testBlankFinalWhileListeningRestartsRecognizer() {
+        var v = VoiceLoop(state: .listening)
+        XCTAssertEqual(v.handle(.final(" ")), [.startRecognizer])
+        XCTAssertEqual(v.state, .listening)
     }
 }

@@ -46,15 +46,21 @@ public struct VoiceLoop: Sendable {
             return []
         case (.hearing(let p), .silence(let d)) where d >= silenceThreshold:
             return beginSend(p)
-        case (.listening, .final(let t)), (.hearing, .final(let t)):
-            return beginSend(t)
+        case (.hearing(let p), .final(let t)):
+            return beginSend(Self.blank(t) ? p : t)
+        case (.listening, .final(let t)):
+            return Self.blank(t) ? [.startRecognizer] : beginSend(t)
         case (.sending, .sent(let id)):
             state = .waiting(turnId: id)
             return []
         case (.sending, .sendFailed(let r)), (.waiting, .sendFailed(let r)):
             state = .failed(r)
             return [.speak("Nicht gesendet: \(r)")]
-        case (.waiting, .replyArrived(let id, let text)) where !Self.blank(text):
+        case (.waiting, .replyArrived(let id, let text)):
+            if Self.blank(text) {
+                state = .listening
+                return [.startRecognizer]
+            }
             state = .speaking(messageId: id)
             return [.speak(text)]
         case (.waiting, .audioReplyArrived(let id, let artifact)):
