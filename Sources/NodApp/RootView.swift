@@ -7,8 +7,11 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if model.config == nil {
-                OnboardingView()
+            if model.keychainLocked {
+                PlaceholderText("Entsperre dein iPhone, damit Nod iOS dein Token lesen kann.")
+            } else if model.config == nil || model.reauthNotice != nil {
+                OnboardingView(url: model.config?.baseURL.absoluteString ?? AppModel.defaultURL,
+                               notice: model.reauthNotice)
             } else {
                 tabs
             }
@@ -45,10 +48,17 @@ struct ChatPlaceholderView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if case .offline(let reason) = model.connection {
-                    Label("Offline – \(reason)", systemImage: "wifi.slash")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 6)
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text("Offline – Nachrichten werden später gesendet")
+                            Text(reason)
+                        }
+                    } icon: {
+                        Image(systemName: "wifi.slash")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
                 }
                 List {
                     if model.hasEarlier {
@@ -78,7 +88,9 @@ struct ChatPlaceholderView: View {
                     }
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("Senden")
-                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    // No thread yet (first state not loaded): the server would reject the message.
+                    .disabled(model.snapshot.threadId.isEmpty
+                        || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 6)

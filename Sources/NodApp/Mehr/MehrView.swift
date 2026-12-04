@@ -21,7 +21,7 @@ struct MehrView: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Mehr")
             .confirmationDialog("Abmelden?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button("Abmelden", role: .destructive) { model.signOut() }
+                Button("Abmelden", role: .destructive) { Task { await model.signOut() } }
             } message: {
                 Text("Server und Token werden von diesem iPhone gelöscht.")
             }

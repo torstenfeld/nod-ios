@@ -4,6 +4,7 @@ import SwiftUI
 /// Token screen: masked; "Anzeigen" needs Face ID / passcode, "Ändern" opens the onboarding form.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var revealed = false
     @State private var editing = false
     @State private var error: String?
@@ -32,6 +33,9 @@ struct SettingsView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Token")
+        .onChange(of: scenePhase) { phase in
+            if phase != .active { revealed = false }
+        }
         .sheet(isPresented: $editing) {
             OnboardingView(url: model.config?.baseURL.absoluteString ?? AppModel.defaultURL) { editing = false }
         }

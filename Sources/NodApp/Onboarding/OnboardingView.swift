@@ -4,13 +4,15 @@ import UIKit
 struct OnboardingView: View {
     @EnvironmentObject private var model: AppModel
     var onDone: (() -> Void)?
+    var notice: String?
     @State private var url: String
     @State private var token = ""
     @State private var busy = false
     @State private var error: String?
 
-    init(url: String = AppModel.defaultURL, onDone: (() -> Void)? = nil) {
+    init(url: String = AppModel.defaultURL, notice: String? = nil, onDone: (() -> Void)? = nil) {
         _url = State(initialValue: url)
+        self.notice = notice
         self.onDone = onDone
     }
 
@@ -28,6 +30,9 @@ struct OnboardingView: View {
                     Text("Mit deinem Nod verbinden").font(.largeTitle.bold())
                     Text("Gib die Adresse deines Servers und dein Token ein. Das Token bleibt im Schlüsselbund dieses iPhones.")
                         .foregroundStyle(.secondary)
+                    if let notice {
+                        Label(notice, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    }
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
