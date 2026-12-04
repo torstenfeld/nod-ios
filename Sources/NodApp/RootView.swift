@@ -30,7 +30,7 @@ struct RootView: View {
                 .tabItem { Label("Geplant", systemImage: "calendar.badge.clock") }
             NavigationStack { PlaceholderText("Apps folgt.").navigationTitle("Apps") }
                 .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
-            NavigationStack { PlaceholderText("Getestet mit (NodKit.pinnedServerVersion)").navigationTitle("Mehr") }
+            MehrView()
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
         }
     }
