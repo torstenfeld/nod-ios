@@ -1,0 +1,5 @@
+﻿.superpowers/
+.build/
+*.ipa
+.env
+
