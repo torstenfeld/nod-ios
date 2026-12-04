@@ -6,8 +6,14 @@ import SwiftUI
 struct VaultGate: View {
     @State private var unlocked = false
     @State private var error: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        content
+            .onChange(of: scenePhase) { if $0 == .background { unlocked = false } }
+    }
+
+    @ViewBuilder private var content: some View {
         if unlocked {
             NodWebScreen(path: "/vault", title: "Vault")
         } else {
@@ -56,6 +62,7 @@ struct MehrView: View {
                 Section("Einstellungen") {
                     LabeledContent("Server", value: model.config?.baseURL.absoluteString ?? "–")
                     NavigationLink("Token") { SettingsView() }
+                    NavigationLink("Sprache") { SpeechSettingsView() }
                     Button("Abmelden", role: .destructive) { confirmSignOut = true }
                 }
                 Section("Info") {

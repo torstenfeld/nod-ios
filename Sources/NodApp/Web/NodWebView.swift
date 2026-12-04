@@ -17,8 +17,8 @@ struct NodWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let content = WKUserContentController()
-        let js = "var s=document.createElement('style');s.textContent=`\(hideChromeCSS)`;(document.head||document.documentElement).appendChild(s);"
-        content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        let js = "var s=document.createElement('style');s.textContent=`\(hideChromeCSS)`;document.documentElement.appendChild(s);"
+        content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let web = WKWebViewConfiguration()
         web.userContentController = content
         web.websiteDataStore = .default()
@@ -41,10 +41,16 @@ struct NodWebView: UIViewRepresentable {
         let path: String
         weak var webView: WKWebView?
         private let auth = WebAuth()
+        private var isVault: Bool { path == "/vault" }
 
         init(config: ServerConfig, path: String) {
             self.config = config
             self.path = path
+        }
+
+        private static func escape(_ s: String) -> String {
+            [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;"), ("'", "&#39;")]
+                .reduce(s) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
         }
 
         func start() {
@@ -54,7 +60,7 @@ struct NodWebView: UIViewRepresentable {
                     webView?.load(URLRequest(url: config.baseURL.appendingPathComponent(path)))
                 } catch {
                     let text = AppModel.describe(error)
-                    webView?.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:17px -apple-system;padding:24px;color:gray'>\(text.replacingOccurrences(of: "<", with: "&lt;"))", baseURL: nil)
+                    webView?.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:17px -apple-system;padding:24px;color:gray'>\(Self.escape(text))", baseURL: nil)
                 }
             }
         }
@@ -69,17 +75,31 @@ struct NodWebView: UIViewRepresentable {
             for cookie in HTTPCookie.cookies(withResponseHeaderFields: fields, for: url) { await store.setCookie(cookie) }
         }
 
-        @objc func reload() { webView?.reload() }
+        @objc func reload() {
+            if let url = webView?.url, url.scheme != "data", url.absoluteString != "about:blank" { webView?.reload() } else { start() }
+        }
 
         private func isNod(_ url: URL) -> Bool {
             guard let base = config.baseURL.host else { return false }
-            return url.host?.lowercased() == base.lowercased() && url.port == config.baseURL.port
+            return url.scheme?.lowercased() == config.baseURL.scheme?.lowercased()
+                && url.host?.lowercased() == base.lowercased() && url.port == config.baseURL.port
         }
+
+        private func isVaultPath(_ url: URL) -> Bool { url.path == "/vault" || url.path.hasPrefix("/vault/") }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             guard let url = action.request.url, action.targetFrame?.isMainFrame ?? true else { return .allow }
-            if isNod(url) || ["about", "blob", "data"].contains(url.scheme?.lowercased() ?? "") { return .allow }
-            auth.open(url) { [weak self] in self?.webView?.reload() }
+            let scheme = url.scheme?.lowercased() ?? ""
+            if isNod(url) {
+                // The Face ID gate lives in VaultGate; other pages must not reach the vault around it.
+                return isVaultPath(url) && !isVault ? .cancel : .allow
+            }
+            if ["about", "blob", "data"].contains(scheme) { return .allow }
+            if ["mailto", "tel"].contains(scheme) {
+                if action.navigationType == .linkActivated { Task { await UIApplication.shared.open(url) } }
+                return .cancel
+            }
+            auth.open(url) { [weak self] in self?.reload() }
             return .cancel
         }
 
@@ -87,7 +107,11 @@ struct NodWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             guard let url = action.request.url else { return nil }
-            if isNod(url) { webView.load(action.request) } else { auth.open(url) { [weak self] in self?.webView?.reload() } }
+            if isNod(url) {
+                if !isVaultPath(url) || isVault { webView.load(action.request) }
+            } else {
+                auth.open(url) { [weak self] in self?.reload() }
+            }
             return nil
         }
 
@@ -105,7 +129,7 @@ struct NodWebScreen: View {
     var body: some View {
         Group {
             if let config = model.config {
-                NodWebView(config: config, path: path)
+                NodWebView(config: config, path: path).id(config.baseURL)
             } else {
                 PlaceholderText("Nicht verbunden.")
             }

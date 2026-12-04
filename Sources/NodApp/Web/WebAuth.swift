@@ -16,10 +16,7 @@ final class WebAuth: NSObject, ASWebAuthenticationPresentationContextProviding {
 
     /// Never called with a Nod URL, so the Nod token and cookie stay out of third-party pages.
     func open(_ url: URL, onFinish: @escaping @MainActor () -> Void) {
-        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
-            UIApplication.shared.open(url)
-            return
-        }
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
         if Self.isOAuthStart(url) {
             // No callback scheme: the server's callback page loads in the sheet and the user closes it; then the page reloads.
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: nil) { _, _ in
@@ -33,8 +30,8 @@ final class WebAuth: NSObject, ASWebAuthenticationPresentationContextProviding {
         }
     }
 
-    nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        MainActor.assumeIsolated { Self.window() ?? ASPresentationAnchor() }
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        Self.window() ?? ASPresentationAnchor()
     }
 
     private static func window() -> UIWindow? {
