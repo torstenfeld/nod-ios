@@ -23,9 +23,9 @@ let package = Package(
         ),
         .target(
             name: "NodWidget",
-            // xtool links every appex with -e _NSExtensionMain; a WidgetKit extension must start at its
-            // @main instead (xtool issue 313: SIGTRAP in ExtensionFoundation), and _main must survive dead-stripping.
-            linkerSettings: [.unsafeFlags(["-Xlinker", "-u", "-Xlinker", "_main", "-Xlinker", "-e", "-Xlinker", "_main"])]
+            // Entry stays xtool's _NSExtensionMain, which finds @main via __swift5_entry; keep _main from being
+            // dead-stripped (xtool issue 313). Entering at _main instead is the layout 313 reports as SIGTRAP.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-u", "-Xlinker", "_main"])]
         ),
     ],
     swiftLanguageModes: [.v6]
