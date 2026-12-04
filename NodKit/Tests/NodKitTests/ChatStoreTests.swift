@@ -137,6 +137,9 @@ final class ChatStoreTests: XCTestCase {
         s = ChatReducer.apply(state: try state([try msg("4", at: at(4)), try msg("5", at: at(5))]), to: s)
         XCTAssertEqual(s.messages.map(\.id), ["1", "2", "3", "4", "5"])
         XCTAssertEqual(s.pendingApprovals.map(\.id), ["1"])
+        // A window that no longer overlaps (many new messages while suspended) must not leave a silent hole.
+        s = ChatReducer.apply(state: try state([try msg("8", at: at(8)), try msg("9", at: at(9))]), to: s)
+        XCTAssertEqual(s.messages.map(\.id), ["8", "9"])
         s = ChatReducer.apply(state: try state([]), to: s)
         XCTAssertTrue(s.messages.isEmpty)
     }

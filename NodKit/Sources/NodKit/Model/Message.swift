@@ -18,6 +18,16 @@ public struct AnswerChoice: Decodable, Equatable, Sendable, Identifiable {
 public struct AnswerChoices: Decodable, Equatable, Sendable {
     @LenientArray public var options: [AnswerChoice]
     public var multiple: Bool
+
+    /// The reply text for chosen options, like the web UI's `choiceAnswerText`.
+    public func answerText(optionIds: [String]) -> String {
+        options.filter { optionIds.contains($0.id) }.map { o in
+            let label = o.label.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let detail = o.description?.trimmingCharacters(in: .whitespacesAndNewlines), !detail.isEmpty,
+                  detail.lowercased() != label.lowercased() else { return label }
+            return "\(label): \(detail)"
+        }.joined(separator: "\n")
+    }
 }
 
 public enum InteractionStatus: String, Decodable, Equatable, Sendable {

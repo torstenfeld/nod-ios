@@ -94,13 +94,11 @@ public enum ChatReducer {
     }
 
     /// Earlier pages loaded via `appendEarlier` predate the state's window; keep them across refreshes.
+    /// Only when the windows overlap: otherwise a gap would sit between them that `loadEarlier` can never fill.
     private static func olderThan(_ incoming: [Message], in existing: [Message]) -> [Message] {
-        guard let oldest = incoming.first else { return [] }
+        guard let oldest = incoming.first, let i = existing.firstIndex(where: { $0.id == oldest.id }) else { return [] }
         let ids = Set(incoming.map(\.id))
-        if let i = existing.firstIndex(where: { $0.id == oldest.id }) {
-            return existing[..<i].filter { !ids.contains($0.id) }
-        }
-        return existing.filter { $0.createdAt < oldest.createdAt && !ids.contains($0.id) }
+        return existing[..<i].filter { !ids.contains($0.id) }
     }
 
     private static func hasFinal(_ messages: [Message], turnId: String, streamId: String?) -> Bool {
