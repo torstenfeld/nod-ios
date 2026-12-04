@@ -2,23 +2,99 @@ import NodKit
 import SwiftUI
 
 struct RootView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
+        Group {
+            if model.config == nil {
+                OnboardingView()
+            } else {
+                tabs
+            }
+        }
+        .task { model.resume() }
+        .onChange(of: scenePhase) { phase in
+            // Only .background pauses: Face ID and Control Center make the scene .inactive.
+            if phase == .background { model.pause() }
+            if phase == .active { model.resume() }
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             ChatPlaceholderView()
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
+                .badge(model.snapshot.pendingApprovals.count)
             NavigationStack { PlaceholderText("Geplant folgt.").navigationTitle("Geplant") }
                 .tabItem { Label("Geplant", systemImage: "calendar.badge.clock") }
             NavigationStack { PlaceholderText("Apps folgt.").navigationTitle("Apps") }
                 .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
-            NavigationStack { PlaceholderText("Getestet mit \(NodKit.pinnedServerVersion)").navigationTitle("Mehr") }
+            NavigationStack { PlaceholderText("Getestet mit (NodKit.pinnedServerVersion)").navigationTitle("Mehr") }
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
         }
     }
 }
 
+/// shortcut: minimal live chat to prove the shell works; Task 9 replaces it.
 struct ChatPlaceholderView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var draft = ""
+
     var body: some View {
-        NavigationStack { PlaceholderText("Chat folgt.").navigationTitle("Chat") }
+        NavigationStack {
+            VStack(spacing: 0) {
+                if case .offline(let reason) = model.connection {
+                    Label("Offline – \(reason)", systemImage: "wifi.slash")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 6)
+                }
+                List {
+                    if model.hasEarlier {
+                        Button("Ältere laden") { model.loadEarlier() }
+                    }
+                    ForEach(model.snapshot.messages) { m in
+                        Text(m.displayText ?? m.text)
+                            .foregroundStyle(m.role == .user ? Color.accentColor : .primary)
+                    }
+                    ForEach(model.snapshot.streaming.sorted(by: { $0.key < $1.key }), id: \.key) { _, s in
+                        Text(s.text).foregroundStyle(.secondary)
+                    }
+                    ForEach(model.snapshot.pending, id: \.clientMessageId) { p in
+                        Label(p.text, systemImage: Self.symbol(p.status))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+                HStack {
+                    TextField("Nachricht", text: $draft, axis: .vertical)
+                        .lineLimit(1...5)
+                        .textFieldStyle(.roundedBorder)
+                    Button {
+                        model.send(text: draft)
+                        draft = ""
+                    } label: {
+                        Image(systemName: "arrow.up.circle.fill").font(.title2)
+                    }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel("Senden")
+                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+                .background(.bar)
+            }
+            .navigationTitle("Chat")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private static func symbol(_ s: PendingStatus) -> String {
+        switch s {
+        case .waiting: "clock"
+        case .sending: "arrow.up"
+        case .failed: "exclamationmark.circle"
+        }
     }
 }
 
