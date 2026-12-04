@@ -5,6 +5,7 @@ struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var voice = VoiceLaunch.shared
     @Environment(\.scenePhase) private var scenePhase
+    @State private var tab = "chat"
 
     var body: some View {
         Group {
@@ -20,6 +21,8 @@ struct RootView: View {
         .task { model.resume() }
         // nodios://voice: Shortcuts "Open URL" for the Action Button (xtool builds carry no App Intents metadata).
         .onOpenURL { url in
+            // nodios://chat and nodios://geplant: home-screen widget.
+            if url.scheme == "nodios", let host = url.host, ["chat", "geplant"].contains(host) { tab = host }
             guard url.scheme == "nodios", url.host == "voice", model.config != nil else { return }
             voice.show(autostart: UserDefaults.standard.bool(forKey: "voice.autostartFromLink"))
         }
@@ -32,16 +35,20 @@ struct RootView: View {
     }
 
     private var tabs: some View {
-        TabView {
+        TabView(selection: $tab) {
             ChatView()
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
                 .badge(model.snapshot.pendingApprovals.count)
+                .tag("chat")
             GeplantView()
                 .tabItem { Label("Geplant", systemImage: "calendar.badge.clock") }
+                .tag("geplant")
             NavigationStack { NodWebScreen(path: "/apps", title: "Apps") }
                 .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
+                .tag("apps")
             MehrView()
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
+                .tag("mehr")
         }
         .sheet(isPresented: $voice.open) { VoiceView(model: model, autostart: voice.autostart) }
     }

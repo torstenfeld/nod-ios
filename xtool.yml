@@ -8,3 +8,6 @@ extensions:
   - product: NodShare
     bundleID: de.torstenfeld.nodios.share
     infoPath: NodShare-Info.plist
+  - product: NodWidget
+    bundleID: de.torstenfeld.nodios.widget
+    infoPath: NodWidget-Info.plist
