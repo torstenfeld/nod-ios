@@ -9,8 +9,10 @@ final class ScriptedTransport: HTTPTransport, @unchecked Sendable {
     enum Reply { case ok(String), status(Int, String), fail }
     var replies: [Reply] = []
     var requests: [URLRequest] = []
+    var delay: UInt64 = 0
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.append(request)
+        if delay > 0 { try await Task.sleep(nanoseconds: delay) }
         let r = replies.isEmpty ? Reply.ok("{}") : replies.removeFirst()
         func resp(_ s: Int) -> HTTPURLResponse { HTTPURLResponse(url: request.url!, statusCode: s, httpVersion: nil, headerFields: nil)! }
         switch r {
@@ -148,5 +150,58 @@ final class OutboxTests: XCTestCase {
         XCTAssertEqual(t.bodies().last?["attachmentIds"] as? [String], ["art1"])
         let left = await o.items
         XCTAssertTrue(left.isEmpty)
+    }
+
+    func testConcurrentFlushSendsOnce() async throws {
+        let local = dir.appendingPathComponent("a.txt")
+        try Data("hi".utf8).write(to: local)
+        let t = ScriptedTransport(); t.delay = 100_000_000
+        t.replies = [.ok(#"{"id":"art1","name":"a.txt","mimeType":"text/plain","url":"/api/artifacts/art1"}"#), .ok(okSubmit)]
+        let o = make(t)
+        try await o.enqueue(msg(), attachments: [PendingAttachment(fileName: "a.txt", mimeType: "text/plain", localPath: local.path)])
+        async let a: Void = o.flush()
+        async let b: Void = o.flush()
+        _ = await (a, b)
+        XCTAssertEqual(t.requests.count, 2)
+        XCTAssertEqual(t.requests.filter { $0.url?.path.hasSuffix("uploads") == true }.count, 1)
+    }
+
+    func testUnreadableFileIsNotOverwritten() async throws {
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        let o = make(ScriptedTransport())
+        do { try await o.enqueue(msg(), attachments: []); XCTFail("should throw") } catch {}
+        var isDir: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path, isDirectory: &isDir))
+        XCTAssertTrue(isDir.boolValue)
+    }
+
+    func testRetryMovesFailedToWaiting() async throws {
+        let t = ScriptedTransport(); t.replies = [.status(400, #"{"error":"bad"}"#)]
+        let o = make(t)
+        try await o.enqueue(msg(), attachments: [])
+        await o.flush()
+        let first = await o.items.first; let id = try XCTUnwrap(first?.id)
+        try await o.retry(id: id)
+        let s = await o.items.first?.status
+        XCTAssertEqual(s, .waiting)
+    }
+
+    func testDiscardRemovesItem() async throws {
+        let o = make(ScriptedTransport())
+        try await o.enqueue(msg(), attachments: [])
+        let first = await o.items.first; let id = try XCTUnwrap(first?.id)
+        try await o.discard(id: id)
+        let items = await o.items
+        XCTAssertTrue(items.isEmpty)
+        let reloaded = await make(ScriptedTransport()).items
+        XCTAssertTrue(reloaded.isEmpty)
+    }
+
+    func testSendingItemIsResentAfterRestart() async throws {
+        let m = msg()
+        try JSONEncoder().encode([OutboxItem(message: m, status: .sending)]).write(to: file)
+        let t = ScriptedTransport(); t.replies = [.ok(okSubmit)]
+        await make(t).flush()
+        XCTAssertEqual(t.bodies().first?["clientMessageId"] as? String, m.clientMessageId.uuidString.lowercased())
     }
 }

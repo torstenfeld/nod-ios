@@ -44,78 +44,91 @@ public actor Outbox {
     private let fileURL: URL
     private let client: NodClient
     private var stored: [OutboxItem] = []
+    private var flushing = false
 
     public init(fileURL: URL, client: NodClient) {
         self.fileURL = fileURL
         self.client = client
-        stored = Self.load(fileURL)
+        stored = (try? Self.load(fileURL)) ?? []
     }
 
     public var items: [OutboxItem] { stored }
     public var pendingSends: [PendingSend] { stored.filter { $0.status != .sent }.map(\.pendingSend) }
 
     public func enqueue(_ m: OutgoingMessage, attachments: [PendingAttachment] = []) async throws {
-        stored = Self.load(fileURL)
+        try reload()
         stored.append(OutboxItem(message: m, attachments: attachments))
         try save()
     }
 
+    public func retry(id: UUID) throws {
+        try update(id) { if case .failed = $0.status { $0.status = .waiting } }
+    }
+
+    public func discard(id: UUID) throws { try remove(id) }
+
     public func flush() async {
-        stored = Self.load(fileURL)
+        guard !flushing else { return }
+        flushing = true
+        defer { flushing = false }
+        guard (try? reload()) != nil else { return }
         for id in stored.filter({ $0.status == .waiting || $0.status == .sending }).map(\.id) {
             guard await process(id) else { return }
         }
     }
 
-    /// Returns false when the flush must stop (network / retryable server error).
+    /// Returns false when the flush must stop (network / retryable server error / unwritable file).
     private func process(_ id: UUID) async -> Bool {
-        update(id) { $0.status = .sending }
+        do { try update(id) { $0.status = .sending } } catch { return false }
         guard var item = stored.first(where: { $0.id == id }) else { return true }
         do {
             for i in item.attachments.indices where item.attachments[i].uploadedId == nil {
                 let a = item.attachments[i]
                 guard let data = FileManager.default.contents(atPath: a.localPath) else {
-                    update(id) { $0.status = .failed("Anhang fehlt") }
+                    try update(id) { $0.status = .failed("Anhang fehlt") }
                     return true
                 }
                 let art = try await client.upload(fileName: a.fileName, mimeType: a.mimeType, data: data)
                 item.attachments[i].uploadedId = art.id
-                update(id) { $0.attachments[i].uploadedId = art.id }
+                try update(id) { $0.attachments[i].uploadedId = art.id }
             }
             var m = item.message
             m.attachmentIds += item.attachments.compactMap(\.uploadedId)
             _ = try await client.send(m)
-            remove(id)
+            try remove(id)
             return true
         } catch NodError.conflict(let code, let reason) where (code + reason).contains("messageIdInUse") {
-            remove(id)
-            return true
+            return (try? remove(id)) != nil
         } catch {
+            // A failed write below leaves the item as .sending on disk; it is retried (idempotently) later.
             switch error {
             case NodError.unreachable, is URLError:
-                update(id) { $0.status = .waiting }
+                try? update(id) { $0.status = .waiting }
                 return false
             case NodError.http(let s, _) where s == 408 || s == 429 || s >= 500:
-                update(id) { $0.status = .waiting; $0.attempts += 1 }
+                try? update(id) { $0.status = .waiting; $0.attempts += 1 }
+                return false
+            case is CocoaError, is DecodingError, is EncodingError:
                 return false
             default:
-                update(id) { $0.status = .failed(ApprovalSender.reason(error)) }
-                return true
+                return (try? update(id) { $0.status = .failed(ApprovalSender.reason(error)) }) != nil
             }
         }
     }
 
-    private func update(_ id: UUID, _ body: (inout OutboxItem) -> Void) {
-        stored = Self.load(fileURL)
+    private func reload() throws { stored = try Self.load(fileURL) }
+
+    private func update(_ id: UUID, _ body: (inout OutboxItem) -> Void) throws {
+        try reload()
         guard let i = stored.firstIndex(where: { $0.id == id }) else { return }
         body(&stored[i])
-        try? save()
+        try save()
     }
 
-    private func remove(_ id: UUID) {
-        stored = Self.load(fileURL)
+    private func remove(_ id: UUID) throws {
+        try reload()
         stored.removeAll { $0.id == id }
-        try? save()
+        try save()
     }
 
     private func save() throws {
@@ -124,8 +137,10 @@ public actor Outbox {
         try JSONEncoder().encode(stored).write(to: fileURL, options: .atomic)
     }
 
-    private static func load(_ url: URL) -> [OutboxItem] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
+    /// Missing file -> empty; unreadable file -> throws (never overwrite what we could not read).
+    private static func load(_ url: URL) throws -> [OutboxItem] {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        let data = try Data(contentsOf: url)
         if let items = try? JSONDecoder().decode([OutboxItem].self, from: data) { return items }
         let aside = url.appendingPathExtension("corrupt")
         try? FileManager.default.removeItem(at: aside)
