@@ -101,4 +101,30 @@ final class ChatStoreTests: XCTestCase {
         let out = ChatReducer.appendEarlier([try msg("1"), try msg("2"), try msg("3")], to: s)
         XCTAssertEqual(out.messages.map(\.id), ["1", "2", "3", "4"])
     }
+
+    func testLateDeltaAfterFinalMessageIgnored() throws {
+        var s = ChatReducer.apply(state: try state([try msg("m1", turn: "t1")]), to: .empty(threadId: "th"))
+        s = ChatReducer.apply(event: delta("late"), to: s).0
+        XCTAssertTrue(s.streaming.isEmpty)
+    }
+
+    func testThreadSwitchClearsStreams() throws {
+        var s = ChatReducer.apply(event: delta("x", turn: "t9"), to: .empty(threadId: "old")).0
+        s.pending = [PendingSend(clientMessageId: UUID(), text: "keep", status: .waiting)]
+        s = ChatReducer.apply(state: try state([]), to: s)
+        XCTAssertTrue(s.streaming.isEmpty)
+        XCTAssertEqual(s.pending.count, 1)
+    }
+
+    func testDeltaForOtherThreadIgnored() {
+        let foreign = NodEvent.delta(Delta(threadId: "other", turnId: "t1", text: "x", streamId: nil, done: false))
+        XCTAssertTrue(ChatReducer.apply(event: foreign, to: .empty(threadId: "th")).0.streaming.isEmpty)
+    }
+
+    func testDoneStreamDroppedOnState() throws {
+        var s = ChatReducer.apply(event: delta("hi"), to: .empty(threadId: "th")).0
+        s = ChatReducer.apply(event: delta("", done: true), to: s).0
+        s = ChatReducer.apply(state: try state([]), to: s)
+        XCTAssertTrue(s.streaming.isEmpty)
+    }
 }

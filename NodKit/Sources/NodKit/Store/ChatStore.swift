@@ -48,6 +48,7 @@ public struct ChatSnapshot: Equatable, Sendable {
 public enum ChatReducer {
     public static func apply(state: AppState, to snapshot: ChatSnapshot) -> ChatSnapshot {
         var s = snapshot
+        let switched = !snapshot.threadId.isEmpty && snapshot.threadId != state.threadId
         s.threadId = state.threadId
         s.messages = state.messages
         s.activity = state.activity
@@ -55,8 +56,8 @@ public enum ChatReducer {
         s.pendingApprovals = approvals(state.messages)
         let ids = Set(state.messages.map(\.id))
         s.pending.removeAll { ids.contains($0.clientMessageId.uuidString.lowercased()) }
-        s.streaming = s.streaming.filter { key, st in
-            !state.messages.contains { $0.role == .assistant && ($0.turnId == st.turnId || $0.streamId == key) }
+        s.streaming = switched ? [:] : s.streaming.filter { key, st in
+            !st.done && !hasFinal(state.messages, turnId: st.turnId, streamId: key)
         }
         return s
     }
@@ -67,6 +68,8 @@ public enum ChatReducer {
         case .refresh:
             return (s, true)
         case .delta(let d):
+            if !s.threadId.isEmpty && d.threadId != s.threadId { return (s, false) }
+            if hasFinal(s.messages, turnId: d.turnId, streamId: d.streamId) { return (s, d.done) }
             let key = d.streamId ?? d.turnId
             var entry = s.streaming[key] ?? StreamingText(turnId: d.turnId, text: "")
             entry.text += d.text
@@ -88,6 +91,10 @@ public enum ChatReducer {
         s.messages = page.filter { !have.contains($0.id) } + s.messages
         s.pendingApprovals = approvals(s.messages)
         return s
+    }
+
+    private static func hasFinal(_ messages: [Message], turnId: String, streamId: String?) -> Bool {
+        messages.contains { $0.role == .assistant && ($0.turnId == turnId || (streamId != nil && $0.streamId == streamId)) }
     }
 
     private static func approvals(_ messages: [Message]) -> [Message] {
