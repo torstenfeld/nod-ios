@@ -73,8 +73,12 @@ final class ShareModel: ObservableObject {
         let isRetry = attempt!.tried
         attempt!.tried = true
         task = Task {
+            let config: ServerConfig
+            do { config = try currentConfig() } catch {
+                phase = .failed(Self.describe(error))
+                return
+            }
             do {
-                let config = try currentConfig()
                 let client = NodClient(config: config)
                 if uploadedIds == nil {
                     var ids: [String] = []
@@ -89,8 +93,11 @@ final class ShareModel: ObservableObject {
                 finish(true)
             } catch NodError.conflict(_, let reason) where isRetry && reason.contains("already in use") {
                 // Same id, same text and attachments: the earlier attempt reached the server (thread.ts messageIdInUse).
+                if needsSetup { try? ShareKeychain.save(config) }
                 finish(true)
-            } catch where Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
+            } catch where Task.isCancelled {
+            } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
+                phase = .failed("Abgebrochen – bitte erneut versuchen")
             } catch NodError.unauthorized {
                 ShareKeychain.delete()
                 needsSetup = true
@@ -176,6 +183,9 @@ final class ShareModel: ObservableObject {
                 }
                 do {
                     let data = try Data(contentsOf: fileURL)
+                    guard data.count <= limit else {
+                        return c.resume(throwing: ShareError("PDF ist zu groß (max. \(limit / 1024 / 1024) MB)."))
+                    }
                     var name = suggested ?? fileURL.deletingPathExtension().lastPathComponent
                     if !name.lowercased().hasSuffix(".pdf") { name += ".pdf" }
                     c.resume(returning: SharedFile(name: name, mimeType: "application/pdf", data: data))
@@ -193,7 +203,8 @@ final class ShareModel: ObservableObject {
         else { throw unreadable }
         // ImageIO decodes JPEG/HEIC subsampled; other formats (PNG, TIFF, GIF) are decoded in full before scaling.
         let subsampled = type.conforms(to: .jpeg) || type.conforms(to: .heic) || type.conforms(to: .heif)
-        guard subsampled || width * height * 4 <= maxFullDecodeBytes else {
+        let bytesPerPixel = (props[kCGImagePropertyDepth] as? Int ?? 8) > 8 ? 8.0 : 4.0
+        guard subsampled || Double(width) * Double(height) * bytesPerPixel <= Double(maxFullDecodeBytes) else {
             throw ShareError("Bild ist zu groß (\(width) × \(height) Pixel).")
         }
         let keep = data.count <= 4_000_000 && max(width, height) <= 2048
