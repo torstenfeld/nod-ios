@@ -87,3 +87,7 @@ Personal project, distributed to a small group through TestFlight. Expect rough 
 ## Contributing
 
 Issues and pull requests are welcome. Please run the NodKit tests before opening a pull request.
+
+## License
+
+[MIT](LICENSE). Nod itself is a separate project with its own license; this repository contains no Nod code.
