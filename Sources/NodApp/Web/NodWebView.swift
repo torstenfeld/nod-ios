@@ -46,6 +46,8 @@ struct NodWebView: UIViewRepresentable {
         weak var webView: WKWebView?
         private let auth = WebAuth()
         private var isVault: Bool { path == "/vault" }
+        /// No redirects: the token is in the body and must only go to the configured server.
+        private static let transport = URLSessionTransport()
 
         init(config: ServerConfig, path: String) {
             self.config = config
@@ -71,8 +73,9 @@ struct NodWebView: UIViewRepresentable {
 
         private func storeAccessCookie() async throws {
             let request = try NodClient(config: config).accessRequest()
-            let (_, response) = try await URLSession(configuration: .ephemeral).data(for: request)
-            guard let http = response as? HTTPURLResponse, let url = request.url else { throw NodError.unreachable("Antwort ungültig") }
+            let http: HTTPURLResponse
+            do { (_, http) = try await Self.transport.send(request) } catch { throw NodError.unreachable(error.localizedDescription) }
+            guard let url = http.url, isNod(url) else { throw NodError.unreachable("Antwort ungültig") }
             guard (200..<300).contains(http.statusCode) else { throw http.statusCode == 401 ? NodError.unauthorized : NodError.http(status: http.statusCode, reason: "Zugang abgelehnt") }
             let fields = http.allHeaderFields.reduce(into: [String: String]()) { if let k = $1.key as? String, let v = $1.value as? String { $0[k] = v } }
             let store = WKWebsiteDataStore.default().httpCookieStore
@@ -92,13 +95,15 @@ struct NodWebView: UIViewRepresentable {
         private func isVaultPath(_ url: URL) -> Bool { url.path == "/vault" || url.path.hasPrefix("/vault/") }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-            guard let url = action.request.url, action.targetFrame?.isMainFrame ?? true else { return .allow }
+            guard let url = action.request.url else { return .allow }
             let scheme = url.scheme?.lowercased() ?? ""
             if isNod(url) {
-                // The Face ID gate lives in VaultGate; other pages must not reach the vault around it.
+                // The Face ID gate lives in VaultGate; other pages (and their frames) must not reach the vault around it.
                 return isVaultPath(url) && !isVault ? .cancel : .allow
             }
             if ["about", "blob", "data"].contains(scheme) { return .allow }
+            // Foreign frames (embeds) stay in place over https only; our scripts are main-frame only.
+            guard action.targetFrame?.isMainFrame ?? true else { return scheme == "https" ? .allow : .cancel }
             if ["mailto", "tel"].contains(scheme) {
                 if action.navigationType == .linkActivated { Task { await UIApplication.shared.open(url) } }
                 return .cancel
