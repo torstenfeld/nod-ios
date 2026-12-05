@@ -53,6 +53,8 @@ final class VoiceController: ObservableObject {
     private var engineDown = false
     private var starting = false
     private var recovering = false
+    /// Bumped by interruptions, media resets and `end()`: an audio start awaited across one is void.
+    private var audioEpoch = 0
     private var ended = false
     private var timer: Timer?
     private var watch: AnyCancellable?
@@ -88,7 +90,10 @@ final class VoiceController: ObservableObject {
         guard !ended else { return }
         if let reason = SpeechRecognizer.unavailableReason() { return show(reason, settings: true) }
         recognizer.voiceProcessing = UserDefaults.standard.object(forKey: "voice.echoCancellation") as? Bool ?? true
-        guard await startAudio(), !ended else {
+        let started = await startAudio()
+        guard started, !ended else {
+            // `end()` does nothing before `running`, so an engine started after the sheet closed is stopped here.
+            recognizer.stopEngine()
             if !ended { show("Das Mikrofon startet nicht. Tippe auf den Knopf, um es erneut zu versuchen.") }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             return
@@ -127,6 +132,7 @@ final class VoiceController: ObservableObject {
     /// Sheet closed (button or swipe): everything stops and the audio session is handed back.
     func end() {
         ended = true
+        audioEpoch += 1
         guard running else { return }
         running = false
         feed(.stop)
@@ -176,17 +182,36 @@ final class VoiceController: ObservableObject {
 
     private func resume() async {
         if engineDown {
-            guard await startAudio() else {
+            let epoch = audioEpoch
+            let started = await startAudio()
+            guard stillWanted(epoch) else { return }
+            guard started else {
                 return halt("Das Mikrofon startet nicht. Tippe auf den Knopf, um es erneut zu versuchen.")
             }
         }
         feed(.start)
     }
 
+    /// After an awaited audio start. Sheet closed: the engine is stopped. An interruption or reset came meanwhile:
+    /// its own handling owns the engine now, so nothing is touched.
+    private func stillWanted(_ epoch: Int) -> Bool {
+        if !running || ended {
+            recognizer.stopEngine()
+            engineDown = true
+            return false
+        }
+        return epoch == audioEpoch
+    }
+
     /// Session and engine, one retry after half a second (Bluetooth routes often need a moment).
+    /// No retry once the sheet closed or an interruption came during the wait.
     private func startAudio() async -> Bool {
+        let epoch = audioEpoch
         for attempt in 0..<2 {
-            if attempt > 0 { try? await Task.sleep(for: .milliseconds(500)) }
+            if attempt > 0 {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !ended, epoch == audioEpoch else { break }
+            }
             do {
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(.playAndRecord, mode: .voiceChat,
@@ -388,7 +413,10 @@ final class VoiceController: ObservableObject {
         defer { recovering = false }
         if case .hearing(let partial) = state { feed(.final(partial)) }
         recognizer.stopEngine()
-        if await startAudio() {
+        let epoch = audioEpoch
+        let started = await startAudio()
+        guard stillWanted(epoch) else { return }
+        if started {
             notice = nil
             if listen, isListening { startRecognizer() }
         } else {
@@ -401,6 +429,7 @@ final class VoiceController: ObservableObject {
     /// Hands-free: after a call the mode resumes even without `.shouldResume`, and says so if it cannot.
     private func interrupted(began: Bool) {
         if began {
+            audioEpoch += 1
             resumeAfterInterruption = resumeAfterInterruption || state != .idle
             pause()
             recognizer.stopEngine()
@@ -409,8 +438,12 @@ final class VoiceController: ObservableObject {
         }
         guard resumeAfterInterruption, running else { return }
         resumeAfterInterruption = false
+        audioEpoch += 1
+        let epoch = audioEpoch
         Task {
-            guard await startAudio() else {
+            let started = await startAudio()
+            guard stillWanted(epoch) else { return }
+            guard started else {
                 return halt("Nach der Unterbrechung startet das Mikrofon nicht. Tippe auf den Knopf.")
             }
             notice = nil
@@ -421,13 +454,17 @@ final class VoiceController: ObservableObject {
     private func mediaReset() {
         guard running else { return }
         let wasActive = state != .idle
+        audioEpoch += 1
         pause()
         recognizer.rebuildEngine()
         speaker.rebuild()
         engineDown = true
         guard wasActive else { return }
+        let epoch = audioEpoch
         Task {
-            guard await startAudio() else {
+            let started = await startAudio()
+            guard stillWanted(epoch) else { return }
+            guard started else {
                 return halt("Die Audio-Dienste wurden neu gestartet, das Mikrofon startet nicht. Tippe auf den Knopf.")
             }
             notice = nil
