@@ -35,4 +35,16 @@ cp "$src" "$t/p3.plist"
 python3 "$here/inject-telemetry.py" "$t/p3.plist" "$t/nope.env" >/dev/null
 cmp "$src" "$t/p3.plist" || fail "missing env changed plist"
 
+cp "$src" "$t/p4.plist"
+printf 'export OPENPANEL_URL="https://op.example.org"
+NOD_ENV=dev
+' > "$t/crlf.env"
+python3 "$here/inject-telemetry.py" "$t/p4.plist" "$t/crlf.env" >/dev/null
+[ "$(dict "$t/p4.plist")" = "[('Environment', 'dev'), ('OpenPanelURL', 'https://op.example.org')]" ] || fail "crlf/export: $(dict "$t/p4.plist")"
+
+printf 'ÿþ=
+' > "$t/bad.env"; cp "$src" "$t/p5.plist"
+python3 "$here/inject-telemetry.py" "$t/p5.plist" "$t/bad.env" >/dev/null 2>&1
+cmp "$src" "$t/p5.plist" || fail "bad env changed plist"
+
 echo "PASS"

@@ -17,6 +17,9 @@ def main(plist_path, env_path):
         lines = open(env_path, encoding="utf-8").read().splitlines()
     except FileNotFoundError:
         return
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"telemetry env file unreadable ({type(e).__name__}), skipping", file=sys.stderr)
+        return
     found = {}
     for line in lines:
         line = line.strip()
