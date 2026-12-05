@@ -19,7 +19,7 @@ final class ShareModel: ObservableObject {
     enum Phase: Equatable { case loading, ready, sending, failed(String) }
 
     // Same default as AppModel.defaultURL in the app.
-    static let defaultURL = "https://nod.example.ts.net"
+    static let defaultURL = ""
     static let maxPDFBytes = 20 * 1024 * 1024
 
     @Published private(set) var phase = Phase.loading

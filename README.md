@@ -31,7 +31,7 @@ Two optional telemetry channels exist. Both are off unless the build includes th
 - **Crash and performance data** (Sentry): crash reports and load times. Can be switched off in *More → Privacy*.
 - **Usage statistics** (self-hosted OpenPanel): only after the user opts in, and deleted from the device on withdrawal.
 
-The full privacy policy for the TestFlight build is at [PRIVACY.md](PRIVACY.md).
+The privacy policy for the TestFlight build is in [PRIVACY.md](PRIVACY.md) (German and English).
 
 ## Project layout
 
@@ -78,7 +78,7 @@ Without the file, both channels stay off.
 
 ### TestFlight
 
-`scripts/mac-testflight.sh` generates an Xcode project from the package (`xtool dev generate-xcode-project` plus `scripts/prepare-xcode-project.py`), archives it on a Mac over SSH, uploads it to App Store Connect and sends debug symbols to Sentry. Adjust the Mac address, team ID and paths at the top of the script to your setup.
+`scripts/mac-testflight.sh` generates an Xcode project from the package (`xtool dev generate-xcode-project` plus `scripts/prepare-xcode-project.py`), archives it on a Mac over SSH, uploads it to App Store Connect and sends debug symbols to Sentry. It reads the Mac address, Apple team ID and paths from `~/.config/nod-ios/testflight.env`; the header of the script lists the keys.
 
 ## Status
 
