@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 @objc(NodShareViewController)
-final class ShareViewController: UIViewController {
-    override func viewDidLoad() {
+public final class ShareViewController: UIViewController {
+    public override func viewDidLoad() {
         super.viewDidLoad()
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
         let model = ShareModel(items: items) { [weak self] sent in

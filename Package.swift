@@ -3,7 +3,12 @@ import PackageDescription
 
 // lld follows SwiftUI's autolink of SwiftUICore (iOS 18+ only) and binds symbols there that ld64 binds to
 // SwiftUI, so the app dies in dyld on iOS 17. ld64 ignores that autolink; make lld do the same.
+// The flag is lld-only; Xcode builds on macOS use Apple's ld, which needs no fix and rejects the option.
+#if os(Linux)
 let noSwiftUICore: [LinkerSetting] = [.unsafeFlags(["-Xlinker", "--ignore-auto-link-option=SwiftUICore"])]
+#else
+let noSwiftUICore: [LinkerSetting] = []
+#endif
 
 let package = Package(
     name: "NodApp",

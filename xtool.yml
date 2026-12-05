@@ -1,13 +1,13 @@
 version: 1
-bundleID: de.torstenfeld.nodios
+bundleID: de.torstenfeld.nod
 product: NodApp
 infoPath: NodApp-Info.plist
 entitlementsPath: NodApp.entitlements
 iconPath: Resources/AppIcon.png
 extensions:
   - product: NodShare
-    bundleID: de.torstenfeld.nodios.share
+    bundleID: de.torstenfeld.nod.share
     infoPath: NodShare-Info.plist
   - product: NodWidget
-    bundleID: de.torstenfeld.nodios.widget
+    bundleID: de.torstenfeld.nod.widget
     infoPath: NodWidget-Info.plist
