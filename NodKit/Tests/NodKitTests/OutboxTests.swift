@@ -225,4 +225,39 @@ final class OutboxTests: XCTestCase {
         let left = await o.items
         XCTAssertTrue(left.isEmpty)
     }
+
+    func testEnqueueBindsItemToServer() async throws {
+        let o = make(ScriptedTransport())
+        try await o.enqueue(msg(), attachments: [])
+        let items = await o.items
+        XCTAssertEqual(items.first?.server, "https://nod.example")
+    }
+
+    func testItemForOtherServerIsDroppedWithFiles() async throws {
+        let local = dir.appendingPathComponent("a.txt")
+        try Data("hi".utf8).write(to: local)
+        let foreign = OutboxItem(message: msg("old"), attachments: [PendingAttachment(fileName: "a.txt", mimeType: "text/plain", localPath: local.path)],
+                                 server: "https://old.example")
+        let mine = OutboxItem(message: msg("new"), server: "https://nod.example")
+        try JSONEncoder().encode([foreign, mine]).write(to: file)
+        let t = ScriptedTransport(); t.replies = [.ok(okSubmit)]
+        let o = make(t)
+        await o.flush()
+        XCTAssertEqual(t.bodies().map { $0["text"] as? String }, ["new"])
+        let left = await o.items
+        XCTAssertTrue(left.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: local.path))
+    }
+
+    func testOldFileWithoutServerGoesToCurrentServer() async throws {
+        let json = #"[{"id":"6F1C2D3E-0000-4000-8000-000000000001","message":{"clientMessageId":"6F1C2D3E-0000-4000-8000-000000000002","threadId":"th","text":"old","attachmentIds":[]},"attachments":[],"status":{"waiting":{}},"attempts":0}]"#
+        try Data(json.utf8).write(to: file)
+        let t = ScriptedTransport(); t.replies = [.ok(okSubmit)]
+        let o = make(t)
+        let loaded = await o.items
+        XCTAssertEqual(loaded.count, 1)
+        XCTAssertNil(loaded.first?.server)
+        await o.flush()
+        XCTAssertEqual(t.bodies().map { $0["text"] as? String }, ["old"])
+    }
 }

@@ -22,11 +22,13 @@ public struct OutboxItem: Codable, Equatable, Sendable {
     public var attachments: [PendingAttachment]
     public var status: Status
     public var attempts: Int
+    /// `ServerConfig.origin` the item was queued for; nil (files from before) = the current server.
+    public var server: String?
 
     public init(id: UUID = UUID(), message: OutgoingMessage, attachments: [PendingAttachment] = [],
-                status: Status = .waiting, attempts: Int = 0) {
+                status: Status = .waiting, attempts: Int = 0, server: String? = nil) {
         self.id = id; self.message = message; self.attachments = attachments
-        self.status = status; self.attempts = attempts
+        self.status = status; self.attempts = attempts; self.server = server
     }
 
     public var pendingSend: PendingSend {
@@ -57,7 +59,7 @@ public actor Outbox {
 
     public func enqueue(_ m: OutgoingMessage, attachments: [PendingAttachment] = []) async throws {
         try reload()
-        stored.append(OutboxItem(message: m, attachments: attachments))
+        stored.append(OutboxItem(message: m, attachments: attachments, server: client.config.origin))
         try save()
     }
 
@@ -73,9 +75,11 @@ public actor Outbox {
         guard !flushing else { return }
         flushing = true
         defer { flushing = false }
+        guard (try? dropForeign()) != nil else { return }
         while true {
             guard (try? reload()) != nil else { return }
-            let ids = stored.filter { $0.status == .waiting || $0.status == .sending }.map(\.id)
+            // Foreign items showing up later belong to a newer Outbox (server switch while this one sends): skip them.
+            let ids = stored.filter { ($0.status == .waiting || $0.status == .sending) && isMine($0) }.map(\.id)
             if ids.isEmpty { return }
             for id in ids {
                 guard await process(id) else { return }
@@ -120,6 +124,22 @@ public actor Outbox {
                 return (try? update(id) { $0.status = .failed(ApprovalSender.reason(error)) }) != nil
             }
         }
+    }
+
+    private func isMine(_ item: OutboxItem) -> Bool { item.server == nil || item.server == client.config.origin }
+
+    /// Items queued for another server (switch or kill mid-switch) never go to this one: dropped with their files.
+    private func dropForeign() throws {
+        try reload()
+        let foreign = stored.filter { !isMine($0) }
+        guard !foreign.isEmpty else { return }
+        stored.removeAll { !isMine($0) }
+        try save()
+        foreign.forEach(Self.deleteFiles)
+    }
+
+    private static func deleteFiles(_ item: OutboxItem) {
+        for a in item.attachments { try? FileManager.default.removeItem(atPath: a.localPath) }
     }
 
     private func reload() throws { stored = try Self.load(fileURL) }

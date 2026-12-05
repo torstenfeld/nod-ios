@@ -4,7 +4,7 @@ import FoundationNetworking
 #endif
 
 public final class NodClient: Sendable {
-    private let config: ServerConfig
+    public let config: ServerConfig
     private let transport: HTTPTransport
 
     public init(config: ServerConfig, transport: HTTPTransport = URLSessionTransport()) {

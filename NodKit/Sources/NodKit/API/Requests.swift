@@ -13,6 +13,11 @@ public struct ServerConfig: Codable, Equatable, Sendable {
         (url.host ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
     }
 
+    /// scheme://host[:port], what outbox items are bound to.
+    public var origin: String {
+        "\(baseURL.scheme?.lowercased() ?? "")://\(Self.hostName(baseURL))" + (baseURL.port.map { ":\($0)" } ?? "")
+    }
+
     public func validate() throws {
         let u = baseURL
         let host = Self.hostName(u)
