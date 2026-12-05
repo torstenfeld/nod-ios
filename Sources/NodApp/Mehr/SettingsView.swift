@@ -1,7 +1,7 @@
 import LocalAuthentication
 import SwiftUI
 
-/// Token screen: masked; "Anzeigen" needs Face ID / passcode, "Ändern" opens the onboarding form.
+/// Token screen: masked; "Anzeigen" and "Ändern" (the onboarding form) need Face ID / passcode first.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
@@ -26,9 +26,9 @@ struct SettingsView: View {
                 if revealed {
                     Button("Verbergen") { revealed = false }
                 } else {
-                    Button("Anzeigen", action: reveal)
+                    Button("Anzeigen") { unlock("Token anzeigen") { revealed = true } }
                 }
-                Button("Ändern") { editing = true }
+                Button("Ändern") { unlock("Token ändern") { editing = true } }
             }
         }
         .listStyle(.insetGrouped)
@@ -41,13 +41,13 @@ struct SettingsView: View {
         }
     }
 
-    private func reveal() {
+    private func unlock(_ reason: String, then action: @escaping () -> Void) {
         error = nil
         Task {
             let context = LAContext()
             do {
-                if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Token anzeigen") {
-                    revealed = true
+                if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) {
+                    action()
                 }
             } catch {
                 self.error = "Nicht entsperrt: \(error.localizedDescription)"
