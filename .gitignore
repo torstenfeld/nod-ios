@@ -3,7 +3,7 @@
 *.ipa
 .env
 NodKit/.build/
-Fixtures/**/raw/
+**/Fixtures/**/raw/
 /xtool/
 .swiftpm/
 .bsp/

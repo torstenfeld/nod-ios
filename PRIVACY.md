@@ -10,7 +10,7 @@ Nod iOS ist eine App für **deinen eigenen Nod-Server**, einen selbst gehosteten
 
 ## Deine Inhalte und dein Nod-Server
 
-Nachrichten, Antworten, Freigaben, Anhänge, geteilte Links und Bilder sowie die eingebetteten Nod-Seiten (Apps, Vault, Kanäle) laufen direkt zwischen der App und deinem Nod-Server. Für die Verarbeitung dort ist der Betreiber dieses Servers verantwortlich, also in der Regel du selbst. Die Server-Adresse und dein Zugangstoken speichert die App im Schlüsselbund deines iPhones. Zuletzt geladene Chats und noch nicht gesendete Nachrichten bleiben lokal auf dem Gerät, bis du dich abmeldest oder die App löschst.
+Nachrichten, Antworten, Freigaben, Anhänge, geteilte Links und Bilder sowie die eingebetteten Nod-Seiten (Apps, Vault, Kanäle) laufen direkt zwischen der App und deinem Nod-Server. Für die Verarbeitung dort ist der Betreiber dieses Servers verantwortlich, also in der Regel du selbst. Die Server-Adresse und dein Zugangstoken speichert die App im Schlüsselbund deines iPhones. Zuletzt geladene Chats und noch nicht gesendete Nachrichten bleiben lokal auf dem Gerät, bis du dich abmeldest oder die App löschst. Öffnest du einen Link oder zeigt eine eingebettete Nod-Seite Inhalte von anderen Anbietern, lädt die App diese direkt von dort; diese Anbieter sehen dann deine IP-Adresse.
 
 ## Mikrofon, Spracherkennung und Face ID
 
@@ -24,7 +24,7 @@ Gesendet werden an Sentry (Server in der EU, Frankfurt):
 - **Ladezeiten:** wie lange Chat, Geplant und eingebettete Seiten zum Laden brauchen, aufgeteilt in Schritte wie „GET /api/tasks“ oder die Seite „/apps“. Ohne Server-Adresse und ohne Inhalte.
 - **Geräte- und App-Daten:** App-Version, Gerätemodell, Betriebssystemversion.
 
-Keine Screenshots, keine Bildschirmaufzeichnungen, keine Werbe-ID, kein Name, keine E-Mail, keine Nachrichten. Jeder Bericht wird vor dem Senden von Nutzerkennung und Anfragedaten befreit; Sitzungsstatistiken mit Installationskennung sind abgeschaltet. Aus der IP-Adresse, über die ein Bericht eingeht, leitet Sentry beim Empfang das **Land und ggf. die Stadt** ab und speichert diese Angabe mit dem Bericht; die App selbst übermittelt weder deine IP-Adresse noch einen Standort.
+Keine Screenshots, keine Bildschirmaufzeichnungen, keine Werbe-ID, kein Name, keine E-Mail, keine Nachrichten. Absturz- und Fehlerberichte werden vor dem Senden von Nutzerkennung und Anfragedaten befreit. Ladezeit-Messungen laufen nicht durch diesen Filter. Die App schreibt in sie nur die Namen der gemessenen Schritte (bei eingebetteten Seiten den festen Seitenpfad wie „/apps“), deren Dauer und ob der Schritt geklappt hat; dazu kommen die oben genannten Geräte- und App-Daten, die das Sentry-SDK jedem Ereignis anhängt. Sitzungsstatistiken mit Installationskennung sind abgeschaltet. Aus der IP-Adresse, über die ein Bericht eingeht, leitet Sentry beim Empfang das **Land und ggf. die Stadt** ab und speichert diese Angabe mit dem Bericht; die App selbst übermittelt weder deine IP-Adresse noch einen Standort.
 
 **Rechtsgrundlage:** berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO (Stabilität, Fehlerbehebung und Geschwindigkeit der App). Absturz- und Leistungsdaten sind voreingestellt an. Du kannst jederzeit widersprechen: unter *Mehr → Datenschutz → Absturz- und Leistungsdaten* ausschalten; danach werden keine Berichte und Messungen mehr gesendet. Berichte, die schon vor dem Ausschalten erfasst wurden, können noch übertragen werden.
 
@@ -47,7 +47,7 @@ Die IP-Adresse wird nur zur groben Standortbestimmung verwendet und nicht in der
 
 ## Teilen-Erweiterung und Widget
 
-Die Teilen-Erweiterung sendet geteilte Inhalte nur an deinen Nod-Server und speichert dafür eine eigene Kopie von Server-Adresse und Token im Schlüsselbund. Teilen-Erweiterung und Widget senden keine Absturz-, Leistungs- oder Statistikdaten.
+Die Teilen-Erweiterung sendet geteilte Inhalte nur an deinen Nod-Server. Sie nutzt dafür dieselbe Server-Adresse und dasselbe Token wie die App, gemeinsam im Schlüsselbund dieses Geräts gespeichert. Teilen-Erweiterung und Widget senden keine Absturz-, Leistungs- oder Statistikdaten.
 
 ## Was nicht passiert
 
@@ -73,7 +73,7 @@ Nod iOS is an app for **your own Nod server**, a self-hosted AI agent. Everythin
 
 ## Your content and your Nod server
 
-Messages, replies, approvals, attachments, shared links and images, and the embedded Nod pages (Apps, Vault, Channels) travel directly between the app and your Nod server. The operator of that server, usually you, is responsible for processing there. The app stores the server address and your access token in your iPhone's keychain. Recently loaded chats and unsent messages stay on the device until you sign out or delete the app.
+Messages, replies, approvals, attachments, shared links and images, and the embedded Nod pages (Apps, Vault, Channels) travel directly between the app and your Nod server. The operator of that server, usually you, is responsible for processing there. The app stores the server address and your access token in your iPhone's keychain. Recently loaded chats and unsent messages stay on the device until you sign out or delete the app. If you open a link, or an embedded Nod page shows content from other providers, the app loads it directly from them, and they see your IP address.
 
 ## Microphone, speech recognition and Face ID
 
@@ -85,7 +85,7 @@ The microphone is used only in voice mode. Speech recognition runs **on the devi
 - **Load times:** how long Chat, Scheduled and embedded pages take to load, split into steps such as “GET /api/tasks” or the page “/apps”, without server address or content.
 - **Device and app data:** app version, device model, OS version.
 
-No screenshots, no screen recordings, no advertising ID, no name, no email, no messages. Every report is stripped of user identifiers and request data before sending; session statistics with an installation identifier are switched off. From the IP address a report arrives from, Sentry derives the **country and, where possible, the city** on receipt and stores this with the report; the app itself does not send your IP address or any location.
+No screenshots, no screen recordings, no advertising ID, no name, no email, no messages. Crash and error reports are stripped of user identifiers and request data before sending. Load-time measurements do not pass through this filter: the app gives them only the names of the measured steps (for embedded pages the fixed page path such as “/apps”), their durations and whether each step succeeded, plus the device and app data listed above, which the Sentry SDK attaches to every event. Session statistics with an installation identifier are switched off. From the IP address a report arrives from, Sentry derives the **country and, where possible, the city** on receipt and stores this with the report; the app itself does not send your IP address or any location.
 
 **Legal basis:** legitimate interest, Art. 6(1)(f) GDPR (app stability, bug fixing and speed). On by default; you may object at any time under *More → Privacy → Crash and performance data*, after which no reports or measurements are sent. Reports captured before switching off may still be transmitted. **Recipient/processor:** Functional Software, Inc. (Sentry), EU region. **Retention:** at most 90 days.
 
@@ -97,7 +97,7 @@ The IP address is used only for the approximate location and is not stored in th
 
 ## Share extension and widget
 
-The share extension sends shared content only to your Nod server and keeps its own copy of the server address and token in the keychain. Neither the share extension nor the widget sends crash, performance or statistics data.
+The share extension sends shared content only to your Nod server. It uses the same server address and token as the app, shared through this device's keychain. Neither the share extension nor the widget sends crash, performance or statistics data.
 
 ## Your rights
 
