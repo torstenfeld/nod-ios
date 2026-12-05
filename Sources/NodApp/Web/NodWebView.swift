@@ -8,6 +8,38 @@ private let hideChromeCSS = """
 .app-shell { flex-direction: column !important; }
 """
 
+/// Nod's bundle calls AbortSignal.any (Safari 17.4) and URL.parse (Safari 18) unguarded; older iOS needs them filled in.
+private func polyfillJS(origin: String) -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .withoutEscapingSlashes
+    let literal = (try? encoder.encode(origin)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+    return """
+    (function () {
+      if (location.origin !== \(literal)) return;
+      if (!AbortSignal.any) {
+        AbortSignal.any = function (iterable) {
+          var inputs = Array.from(iterable);
+          var c = new AbortController();
+          for (var i = 0; i < inputs.length; i++) {
+            if (inputs[i].aborted) { c.abort(inputs[i].reason); return c.signal; }
+          }
+          var onAbort = function () {
+            for (var j = 0; j < inputs.length; j++) {
+              if (inputs[j].aborted) { c.abort(inputs[j].reason); break; }
+            }
+            inputs.forEach(function (s) { s.removeEventListener('abort', onAbort); });
+          };
+          inputs.forEach(function (s) { s.addEventListener('abort', onAbort); });
+          return c.signal;
+        };
+      }
+      if (!URL.parse) {
+        URL.parse = function (url, base) { try { return new URL(url, base); } catch (e) { return null; } };
+      }
+    })();
+    """
+}
+
 /// Embedded Nod page. The access cookie (HttpOnly) is fetched with the token and put into the persistent WKWebView store.
 struct NodWebView: UIViewRepresentable {
     let config: ServerConfig
@@ -17,6 +49,9 @@ struct NodWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let content = WKUserContentController()
+        var origin = "\(config.baseURL.scheme ?? "https")://\(config.baseURL.host ?? "")"
+        if let port = config.baseURL.port { origin += ":\(port)" }
+        content.addUserScript(WKUserScript(source: polyfillJS(origin: origin), injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let js = "var s=document.createElement('style');s.textContent=`\(hideChromeCSS)`;document.documentElement.appendChild(s);"
         content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if path != "/vault" {

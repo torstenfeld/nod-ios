@@ -22,6 +22,10 @@ struct ChatView: View {
                         messages(bubbleWidth: geo.size.width * 0.8)
                     }
                     .scrollDismissesKeyboard(.interactively)
+                    .alwaysBounceVertical()
+                    .simultaneousGesture(TapGesture().onEnded {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    })
                     .onAppear { proxy.scrollTo(bottomID, anchor: .bottom) }
                     .onChange(of: arrivalKey) { _ in
                         // The first load always lands at the newest message; later arrivals only if the reader is there.
@@ -143,6 +147,13 @@ struct ChatView: View {
             if earlierError != nil { anchorId = nil }
             loadingEarlier = false
         }
+    }
+}
+
+private extension View {
+    /// Lets a short history still be pulled down to dismiss the keyboard (iOS 16.4+).
+    @ViewBuilder func alwaysBounceVertical() -> some View {
+        if #available(iOS 16.4, *) { scrollBounceBehavior(.always) } else { self }
     }
 }
 
