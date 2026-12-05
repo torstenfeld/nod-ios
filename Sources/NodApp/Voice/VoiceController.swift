@@ -181,6 +181,7 @@ final class VoiceController: ObservableObject {
     }
 
     private func resume() async {
+        guard running, !ended else { return }
         if engineDown {
             let epoch = audioEpoch
             let started = await startAudio()
@@ -437,12 +438,13 @@ final class VoiceController: ObservableObject {
             return
         }
         guard resumeAfterInterruption, running else { return }
-        resumeAfterInterruption = false
         audioEpoch += 1
         let epoch = audioEpoch
         Task {
             let started = await startAudio()
+            // Cleared only now: a new interruption during the start keeps the intent to resume after it.
             guard stillWanted(epoch) else { return }
+            resumeAfterInterruption = false
             guard started else {
                 return halt("Nach der Unterbrechung startet das Mikrofon nicht. Tippe auf den Knopf.")
             }
@@ -463,7 +465,10 @@ final class VoiceController: ObservableObject {
         let epoch = audioEpoch
         Task {
             let started = await startAudio()
-            guard stillWanted(epoch) else { return }
+            guard stillWanted(epoch) else {
+                if running, !ended { resumeAfterInterruption = true }
+                return
+            }
             guard started else {
                 return halt("Die Audio-Dienste wurden neu gestartet, das Mikrofon startet nicht. Tippe auf den Knopf.")
             }
