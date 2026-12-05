@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.1
 import PackageDescription
 
 // lld follows SwiftUI's autolink of SwiftUICore (iOS 18+ only) and binds symbols there that ld64 binds to
@@ -15,11 +15,15 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "NodKit"),
+        .package(url: "https://github.com/getsentry/sentry-cocoa", exact: "9.36.1", traits: ["NoUIFramework"]),
     ],
     targets: [
         .target(
             name: "NodApp",
-            dependencies: [.product(name: "NodKit", package: "NodKit")],
+            dependencies: [
+                .product(name: "NodKit", package: "NodKit"),
+                .product(name: "SentrySPM", package: "sentry-cocoa"),
+            ],
             linkerSettings: noSwiftUICore
         ),
         .target(

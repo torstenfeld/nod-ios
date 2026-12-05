@@ -1,6 +1,7 @@
 import Foundation
 import NodKit
 import SwiftUI
+import UIKit
 import WebKit
 
 enum ConnectionState: Equatable {
@@ -25,6 +26,9 @@ final class AppModel: ObservableObject {
     /// Voice mode runs: the connection stays up in the background so replies keep arriving.
     @Published var voiceActive = false
 
+    let analytics: Analytics
+    @Published private(set) var analyticsConsent: AnalyticsConsent
+
     private var client: NodClient?
     private var outbox: Outbox?
     private var approvals: ApprovalSender?
@@ -36,6 +40,15 @@ final class AppModel: ObservableObject {
     private static var outboxURL: URL { AppGroup.directory.appendingPathComponent("outbox.json") }
 
     init() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let telemetry = TelemetryConfig(info: info)
+        analytics = Analytics(config: telemetry, store: UserDefaultsConsentStore(), globals: [
+            "app_version": .string(info["CFBundleShortVersionString"] as? String ?? "?"),
+            "build": .string(info["CFBundleVersion"] as? String ?? "?"),
+            "os_version": .string(UIDevice.current.systemVersion),
+            "env": .string(telemetry.environment),
+        ])
+        analyticsConsent = analytics.consent
         loadConfig()
     }
 
@@ -45,6 +58,11 @@ final class AppModel: ObservableObject {
         case .locked: keychainLocked = true
         case .notFound: keychainLocked = false
         }
+    }
+
+    func setAnalyticsConsent(_ granted: Bool) {
+        analytics.setConsent(granted)
+        analyticsConsent = analytics.consent
     }
 
     // MARK: Session

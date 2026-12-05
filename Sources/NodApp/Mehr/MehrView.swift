@@ -72,6 +72,7 @@ struct MehrView: View {
                     LabeledContent("Server", value: model.config?.baseURL.absoluteString ?? "–")
                     NavigationLink("Token") { SettingsView() }
                     NavigationLink("Sprache") { SpeechSettingsView() }
+                    NavigationLink("Datenschutz") { PrivacySettingsView() }
                     Button("Abmelden", role: .destructive) { confirmSignOut = true }
                 }
                 Section("Info") {
