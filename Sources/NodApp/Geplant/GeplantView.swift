@@ -122,6 +122,7 @@ struct GeplantView: View {
             if !upcoming.isEmpty {
                 Section("Als Nächstes") {
                     ForEach(upcoming) { s in
+                        NavigationLink(destination: ScheduleDetailView(schedule: s)) {
                         HStack(spacing: 12) {
                             if !s.enabled {
                                 Image(systemName: "pause.circle").accessibilityLabel("Pausiert")
@@ -133,6 +134,7 @@ struct GeplantView: View {
                             }
                         }
                         .foregroundStyle(s.enabled ? Color.primary : Color.secondary)
+                        }
                     }
                 }
             }
@@ -140,6 +142,7 @@ struct GeplantView: View {
                 Section("Zuletzt") {
                     ForEach(recent) { s in
                         if let run = s.lastRun {
+                            NavigationLink(destination: ScheduleDetailView(schedule: s)) {
                             HStack(spacing: 12) {
                                 Image(systemName: run.status == .succeeded ? "checkmark.circle" : "xmark.circle")
                                     .foregroundStyle(run.status == .succeeded ? Color.green : Color.red)
@@ -152,6 +155,7 @@ struct GeplantView: View {
                                 }
                                 Spacer()
                                 Text(ServerDate.label(run.createdAt)).font(.subheadline).foregroundStyle(.secondary)
+                            }
                             }
                         }
                     }
