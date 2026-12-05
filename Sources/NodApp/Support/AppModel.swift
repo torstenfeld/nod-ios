@@ -35,7 +35,7 @@ final class AppModel: ObservableObject {
     private var approvals: ApprovalSender?
     private var loop: Task<Void, Never>?
     private var pendingRefresh: Task<Void, Never>?
-    private var scheduledPrefetch: Task<Void, Never>?
+    private var scheduledPrefetch: Task<Void, Error>?
     /// Sends the outbox could not store: shown as failed entries, keeping their attachments for "Erneut senden".
     private var unsaved: [(send: PendingSend, attachments: [PendingAttachment])] = []
 
@@ -214,14 +214,19 @@ final class AppModel: ObservableObject {
         if snapshot.messages.first?.id == state.messages.first?.id { hasEarlier = state.hasEarlierMessages }
         await syncPending()
         scheduledRevision += 1
-        prefetchScheduled()
+    }
+
+    func refreshScheduled() async throws {
+        if let running = scheduledPrefetch { return try await running.value }
+        _ = try await loadScheduled()
     }
 
     private func prefetchScheduled() {
         guard client != nil, scheduledPrefetch == nil else { return }
-        scheduledPrefetch = Task {
-            _ = try? await loadScheduled()
-            scheduledPrefetch = nil
+        scheduledPrefetch = Task { [weak self] in
+            guard let self else { return }
+            defer { scheduledPrefetch = nil }
+            _ = try await loadScheduled()
         }
     }
 

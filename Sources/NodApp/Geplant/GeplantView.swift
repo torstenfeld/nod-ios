@@ -169,7 +169,7 @@ struct GeplantView: View {
 
     private func load() async {
         do {
-            _ = try await model.loadScheduled()
+            try await model.refreshScheduled()
             error = nil
         } catch {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled { return }
