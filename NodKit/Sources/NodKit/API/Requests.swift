@@ -68,7 +68,16 @@ public enum ApprovalID {
     ]
 
     public static func clientMessageId(approvalId: String, approved: Bool) -> UUID {
-        var h = Array(SHA1.hash(namespace + Array("\(approvalId):\(approved)".utf8)).prefix(16))
+        uuid5("\(approvalId):\(approved)")
+    }
+
+    /// Answer to a question without an open interaction: a retry of the same choice reuses the id.
+    public static func clientMessageId(questionId: String, choiceIds: [String]) -> UUID {
+        uuid5("question:\(questionId):\(choiceIds.joined(separator: ","))")
+    }
+
+    private static func uuid5(_ name: String) -> UUID {
+        var h = Array(SHA1.hash(namespace + Array(name.utf8)).prefix(16))
         h[6] = (h[6] & 0x0F) | 0x50
         h[8] = (h[8] & 0x3F) | 0x80
         return UUID(uuid: (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7],

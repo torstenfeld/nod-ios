@@ -145,4 +145,24 @@ final class NodClientTests: XCTestCase {
         XCTAssertEqual((obj["questionAnswer"] as? [String: Any])?["choiceIds"] as? [String], ["o1"])
         XCTAssertNil(obj["approvalAnswer"])
     }
+
+    func testQuestionAnswerRetryKeepsClientMessageId() async throws {
+        let t = FakeTransport()
+        t.body = Data(#"{"threadId":"a","turnId":"b","messageId":"c"}"#.utf8)
+        let c = make(t)
+        func id() throws -> String? {
+            let obj = try JSONSerialization.jsonObject(with: XCTUnwrap(t.last?.httpBody)) as? [String: Any]
+            return obj?["clientMessageId"] as? String
+        }
+        _ = try await c.answerQuestion(messageId: "m1", choiceIds: ["o1"], text: "Ja", threadId: "th")
+        let first = try id()
+        _ = try await c.answerQuestion(messageId: "m1", choiceIds: ["o1"], text: "Ja", threadId: "th")
+        XCTAssertEqual(try id(), first)
+        XCTAssertEqual(first, ApprovalID.clientMessageId(questionId: "m1", choiceIds: ["o1"]).uuidString.lowercased())
+        _ = try await c.answerQuestion(messageId: "m1", choiceIds: ["o2"], text: "Nein", threadId: "th")
+        XCTAssertNotEqual(try id(), first)
+        // Never the id of an approval with the same id string.
+        XCTAssertNotEqual(ApprovalID.clientMessageId(questionId: "x", choiceIds: ["true"]),
+                          ApprovalID.clientMessageId(approvalId: "x", approved: true))
+    }
 }

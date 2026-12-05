@@ -55,7 +55,9 @@ public final class NodClient: Sendable {
         try await submit(MessageBody(
             text: text, attachmentIds: nil, replyToMessageId: messageId, approvalAnswer: nil,
             questionAnswer: .init(choiceIds: choiceIds),
-            clientMessageId: UUID().uuidString.lowercased(), threadId: threadId))
+            clientMessageId: ApprovalID.clientMessageId(questionId: messageId, choiceIds: choiceIds)
+                .uuidString.lowercased(),
+            threadId: threadId))
     }
 
     public func selectInteraction(id: String, optionIds: [String]) async throws {
