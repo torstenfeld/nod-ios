@@ -106,9 +106,12 @@ public actor Outbox {
             m.attachmentIds += item.attachments.compactMap(\.uploadedId)
             _ = try await client.send(m)
             try remove(id)
+            Self.deleteFiles(item)
             return true
         } catch NodError.conflict(let code, let reason) where (code + reason).contains("messageIdInUse") {
-            return (try? remove(id)) != nil
+            guard (try? remove(id)) != nil else { return false }
+            Self.deleteFiles(item)
+            return true
         } catch {
             // A failed write below leaves the item as .sending on disk; it is retried (idempotently) later.
             switch error {
@@ -161,6 +164,13 @@ public actor Outbox {
         try FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(stored).write(to: fileURL, options: .atomic)
+        #if canImport(Darwin)
+        // The atomic write replaces the file, so the flag is set again after every save.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var url = fileURL
+        try? url.setResourceValues(values)
+        #endif
     }
 
     /// Missing file -> empty; unreadable file -> throws (never overwrite what we could not read).

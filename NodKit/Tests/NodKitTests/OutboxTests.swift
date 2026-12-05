@@ -147,7 +147,9 @@ final class OutboxTests: XCTestCase {
         await o.flush()
         let mid = await make(ScriptedTransport()).items
         XCTAssertEqual(mid.first?.attachments.first?.uploadedId, "art1")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: local.path))
         await o.flush()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: local.path), "sent: staged file deleted")
         XCTAssertEqual(t.requests.count, 3)
         XCTAssertEqual(t.requests.filter { $0.url?.path.hasSuffix("uploads") == true }.count, 1)
         XCTAssertEqual(t.bodies().last?["attachmentIds"] as? [String], ["art1"])
@@ -259,5 +261,18 @@ final class OutboxTests: XCTestCase {
         XCTAssertNil(loaded.first?.server)
         await o.flush()
         XCTAssertEqual(t.bodies().map { $0["text"] as? String }, ["old"])
+    }
+
+    func testDuplicateCountedAsSentDeletesFiles() async throws {
+        let local = dir.appendingPathComponent("a.txt")
+        try Data("hi".utf8).write(to: local)
+        let t = ScriptedTransport()
+        t.replies = [.status(409, #"{"error":"dup","code":"messageIdInUse"}"#)]
+        let o = make(t)
+        try await o.enqueue(msg(), attachments: [PendingAttachment(fileName: "a.txt", mimeType: "text/plain", localPath: local.path, uploadedId: "art1")])
+        await o.flush()
+        let left = await o.items
+        XCTAssertTrue(left.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: local.path))
     }
 }
