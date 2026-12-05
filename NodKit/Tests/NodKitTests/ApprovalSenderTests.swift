@@ -22,7 +22,7 @@ final class ApprovalSenderTests: XCTestCase {
     }
 
     func testApproval409IsAlreadyHandled() async throws {
-        let t = ScriptedTransport(); t.replies = [.status(409, #"{"error":"gone","code":"approval_unavailable"}"#)]
+        let t = ScriptedTransport(); t.replies = [.status(409, #"{"error":"This approval is no longer waiting for an answer."}"#)]
         let r = await sender(t).answer(message: try message(), approved: true, threadId: "th")
         XCTAssertEqual(r, .alreadyHandled)
     }

@@ -16,7 +16,9 @@ public struct ApprovalSender: Sendable {
                 messageId: message.id, approvalId: approval.id, approved: approved, threadId: threadId)
             return .sent
         } catch NodError.conflict(let code, let reason)
-            where code.contains("approval_unavailable") || reason.contains("approval_unavailable") {
+            // The error handler forwards only the text for approvals, not the `approval_unavailable` code.
+            where code == "approval_unavailable"
+                || reason.localizedCaseInsensitiveContains("no longer waiting for an answer") {
             return .alreadyHandled
         } catch {
             return .failed(Self.reason(error))
