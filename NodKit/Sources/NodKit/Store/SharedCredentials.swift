@@ -47,6 +47,11 @@ extension CredentialStore {
         try write(data, group: nil)
     }
 
+    /// For an extension whose token was rejected: the shared item belongs to the app, which re-authenticates itself.
+    public func deleteOwnCopy() {
+        delete(group: nil)
+    }
+
     public func deleteAll() {
         if let sharedGroup { delete(group: sharedGroup) }
         delete(group: nil)

@@ -81,6 +81,13 @@ final class SharedCredentialsTests: XCTestCase {
         XCTAssertEqual(store.items, [:])
     }
 
+    func testDeleteOwnCopyKeepsSharedItem() throws {
+        let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
+        store.deleteOwnCopy()
+        XCTAssertEqual(store.items, [shared: new])
+        XCTAssertEqual(try store.load(), new)
+    }
+
     func testLoadPrefersSharedAndDropsLegacyCopy() throws {
         let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
         XCTAssertEqual(try store.load(), new)

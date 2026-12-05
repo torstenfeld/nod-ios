@@ -98,10 +98,13 @@ final class ShareModel: ObservableObject {
             } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
                 phase = .failed("Abgebrochen – bitte erneut versuchen")
             } catch NodError.unauthorized {
-                ShareKeychain.delete()
-                needsSetup = true
-                token = ""
-                notice = "Token ungültig – bitte neu eingeben."
+                // Never the shared item: that would sign the app out behind the user's back.
+                ShareKeychain.deleteOwnCopy()
+                needsSetup = ShareKeychain.load() == nil
+                if needsSetup {
+                    token = ""
+                    notice = "Token ungültig – bitte neu eingeben."
+                }
                 phase = .failed(Self.describe(NodError.unauthorized))
             } catch {
                 phase = .failed(Self.describe(error))
@@ -269,7 +272,7 @@ enum ShareKeychain {
         try store.save(JSONEncoder().encode(config))
     }
 
-    static func delete() {
-        store.deleteAll()
+    static func deleteOwnCopy() {
+        store.deleteOwnCopy()
     }
 }
