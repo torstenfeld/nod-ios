@@ -21,16 +21,26 @@ public struct URLSessionEventSource: EventSource {
 
     public init(config: ServerConfig) { self.config = config }
 
+    /// Idle timeout, reset by every received byte: the server's `: keepalive` comes every 15 s, so a dead path
+    /// (tailnet gone, no FIN) ends the stream after three missed keepalives and the caller reconnects.
+    static let idleTimeout: TimeInterval = 45
+
+    static func request(_ config: ServerConfig) -> URLRequest {
+        var req = URLRequest(url: config.baseURL.appendingPathComponent("api/events"))
+        req.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        req.timeoutInterval = idleTimeout
+        return req
+    }
+
     public func events() -> AsyncThrowingStream<NodEvent, Error> {
         AsyncThrowingStream { continuation in
             do { try config.validate() } catch { continuation.finish(throwing: error); return }
-            var req = URLRequest(url: config.baseURL.appendingPathComponent("api/events"))
-            req.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
-            req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-            req.timeoutInterval = 60 * 60 * 24
             let delegate = Delegate(continuation)
-            let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
-            let task = session.dataTask(with: req)
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = Self.idleTimeout
+            let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+            let task = session.dataTask(with: Self.request(config))
             continuation.onTermination = { _ in task.cancel(); session.invalidateAndCancel() }
             task.resume()
         }

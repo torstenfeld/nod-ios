@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import NodKit
 
 final class SSETests: XCTestCase {
@@ -54,5 +57,14 @@ final class SSETests: XCTestCase {
         XCTAssertEqual(p.feed("data: {\"type\":\"refresh\"}\r"), [])
         XCTAssertEqual(p.feed("\n\r"), [])
         XCTAssertEqual(p.feed("\n"), [.refresh])
+    }
+
+    func testStreamRequestHasIdleTimeoutAboveKeepalive() {
+        let req = URLSessionEventSource.request(ServerConfig(baseURL: URL(string: "https://nod.example")!, token: "t"))
+        // Server keepalive every 15 s; three missed keepalives end the stream so the app reconnects.
+        XCTAssertEqual(req.timeoutInterval, 45)
+        XCTAssertEqual(URLSessionEventSource.idleTimeout, 45)
+        XCTAssertEqual(req.url?.path, "/api/events")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer t")
     }
 }
