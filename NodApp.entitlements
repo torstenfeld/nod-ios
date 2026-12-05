@@ -4,7 +4,7 @@
 <dict>
     <key>keychain-access-groups</key>
     <array>
-        <string>$(AppIdentifierPrefix)de.torstenfeld.nodios</string>
+        <string>$(AppIdentifierPrefix)de.torstenfeld.nod</string>
     </array>
 </dict>
 </plist>

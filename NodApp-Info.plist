@@ -10,7 +10,7 @@
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>de.torstenfeld.nodios</string>
+            <string>de.torstenfeld.nod</string>
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>nodios</string>
@@ -39,6 +39,6 @@
         <string>audio</string>
     </array>
     <key>NodAppGroup</key>
-    <string>group.de.torstenfeld.nodios</string>
+    <string>group.de.torstenfeld.nod</string>
 </dict>
 </plist>
