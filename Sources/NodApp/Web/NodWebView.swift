@@ -1,4 +1,5 @@
 import NodKit
+import SentrySwift
 import SwiftUI
 import WebKit
 
@@ -94,12 +95,29 @@ struct NodWebView: UIViewRepresentable {
                 .reduce(s) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
         }
 
+        private var transaction: Span?
+        private var pageSpan: Span?
+
+        private func finishTrace(_ status: SentrySpanStatus) {
+            pageSpan?.finish(status: status)
+            transaction?.finish(status: status)
+            pageSpan = nil
+            transaction = nil
+        }
+
         func start() {
+            finishTrace(.cancelled)
+            let trace = CrashReporter.begin("web.load", operation: "ui.load")
+            trace?.setTag(value: path, key: "page")
+            transaction = trace
             Task {
                 do {
-                    try await storeAccessCookie()
+                    try await CrashReporter.child(trace, "POST /api/access", operation: "http.client") { try await storeAccessCookie() }
+                    guard transaction === trace else { return }
+                    pageSpan = trace?.startChild(operation: "browser", description: "page.load")
                     webView?.load(URLRequest(url: config.baseURL.appendingPathComponent(path)))
                 } catch {
+                    if transaction === trace { finishTrace(.internalError) }
                     let text = AppModel.describe(error)
                     webView?.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:17px -apple-system;padding:24px;color:gray'>\(Self.escape(text))", baseURL: nil)
                 }
@@ -118,7 +136,14 @@ struct NodWebView: UIViewRepresentable {
         }
 
         @objc func reload() {
-            if let url = webView?.url, url.scheme != "data", url.absoluteString != "about:blank" { webView?.reload() } else { start() }
+            if let url = webView?.url, url.scheme != "data", url.absoluteString != "about:blank" {
+                finishTrace(.cancelled)
+                let trace = CrashReporter.begin("web.load", operation: "ui.load")
+                trace?.setTag(value: path, key: "page")
+                transaction = trace
+                pageSpan = trace?.startChild(operation: "browser", description: "page.load")
+                webView?.reload()
+            } else { start() }
         }
 
         private func isNod(_ url: URL) -> Bool {
@@ -159,9 +184,18 @@ struct NodWebView: UIViewRepresentable {
             return nil
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { webView.scrollView.refreshControl?.endRefreshing() }
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { webView.scrollView.refreshControl?.endRefreshing() }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { webView.scrollView.refreshControl?.endRefreshing() }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            finishTrace(.ok)
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            finishTrace(.internalError)
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            finishTrace(.internalError)
+        }
     }
 }
 

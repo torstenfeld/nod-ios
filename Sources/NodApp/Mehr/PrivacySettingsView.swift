@@ -22,7 +22,7 @@ struct PrivacySettingsView: View {
             }
             Section {
                 if CrashReporter.configured {
-                    Toggle("Absturzberichte", isOn: $crashReports)
+                    Toggle("Absturz- und Leistungsdaten", isOn: $crashReports)
                         .onChange(of: crashReports) { CrashReporter.enabled = $0 }
                     if crashReports {
                         Button("Testfehler an Sentry senden") {
@@ -34,7 +34,7 @@ struct PrivacySettingsView: View {
                 }
             } footer: {
                 Text(CrashReporter.configured
-                     ? "Absturzberichte gehen an Sentry (EU). Sie enthalten keine Nachrichten, keine Server-Adresse und keine Nutzerkennung."
+                     ? "Absturzberichte und Ladezeiten von Chat, Geplant und Web-Seiten gehen an Sentry (EU). Sie enthalten keine Nachrichten, keine Adressen, keine Inhalte und keine Nutzerkennung."
                      : "Nicht konfiguriert in diesem Build.")
             }
         }

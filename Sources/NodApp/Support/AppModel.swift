@@ -199,7 +199,9 @@ final class AppModel: ObservableObject {
 
     private func refresh() async throws {
         guard let client else { return }
-        let state = try await client.state()
+        let state = try await CrashReporter.measure("chat.refresh", operation: "ui.load") { span in
+            try await CrashReporter.child(span, "GET /api/state", operation: "http.client") { try await client.state() }
+        }
         guard client === self.client else { return }  // signed out or switched server meanwhile
         snapshot = ChatReducer.apply(state: state, to: snapshot)
         // Earlier pages survive the refresh; then `hasEarlier` comes from the last loaded page, not the state.
@@ -210,9 +212,12 @@ final class AppModel: ObservableObject {
 
     func loadScheduled() async throws -> (tasks: [NodTask], schedules: [Schedule]) {
         guard let client else { throw NodError.unauthorized }
-        async let tasks = client.tasks()
-        async let schedules = client.schedules()
-        return try await (tasks, schedules)
+        return try await CrashReporter.measure("geplant.load", operation: "ui.load") { span in
+            let box = CrashReporter.SpanBox(span: span)
+            async let tasks = CrashReporter.child(box.span, "GET /api/tasks", operation: "http.client") { try await client.tasks() }
+            async let schedules = CrashReporter.child(box.span, "GET /api/schedules", operation: "http.client") { try await client.schedules() }
+            return try await (tasks, schedules)
+        }
     }
 
     // MARK: Actions
