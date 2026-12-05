@@ -38,7 +38,10 @@ enum CrashReporter {
             options.enableNetworkBreadcrumbs = false
             options.enableCaptureFailedRequests = false
             options.enableSwizzling = false
-            options.tracesSampleRate = 0
+            options.tracesSampleRate = 1.0
+            options.enableFileIOTracing = false
+            options.enableCoreDataTracing = false
+            options.enableAutoPerformanceTracing = false
             options.enableAutoSessionTracking = false
             options.beforeSend = { event in
                 guard CrashReporter.enabled else { return nil }
@@ -46,6 +49,42 @@ enum CrashReporter {
                 event.user = nil
                 return event
             }
+        }
+    }
+
+    struct SpanBox: @unchecked Sendable { let span: Span? }
+
+    static func begin(_ name: String, operation: String) -> Span? {
+        guard enabled, SentrySDK.isEnabled else { return nil }
+        return SentrySDK.startTransaction(name: name, operation: operation)
+    }
+
+    // No beforeSendTransaction under NoUIFramework: an unfinished transaction is never sent, so opt-out means not finishing.
+    static func finish(_ span: Span?, _ status: SentrySpanStatus) {
+        if enabled { span?.finish(status: status) }
+    }
+
+    nonisolated(nonsending) static func measure<T>(_ name: String, operation: String, _ body: (Span?) async throws -> T) async rethrows -> T {
+        let span = begin(name, operation: operation)
+        do {
+            let result = try await body(span)
+            finish(span, .ok)
+            return result
+        } catch {
+            finish(span, .internalError)
+            throw error
+        }
+    }
+
+    nonisolated(nonsending) static func child<T>(_ span: Span?, _ description: String, operation: String, _ body: () async throws -> T) async rethrows -> T {
+        guard let child = span?.startChild(operation: operation, description: description) else { return try await body() }
+        do {
+            let result = try await body()
+            child.finish(status: .ok)
+            return result
+        } catch {
+            child.finish(status: .internalError)
+            throw error
         }
     }
 

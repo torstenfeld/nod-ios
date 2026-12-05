@@ -1,4 +1,5 @@
 import NodKit
+import SentrySwift
 import SwiftUI
 import WebKit
 
@@ -74,6 +75,8 @@ struct NodWebView: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {}
 
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) { coordinator.teardown() }
+
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let config: ServerConfig
@@ -94,12 +97,50 @@ struct NodWebView: UIViewRepresentable {
                 .reduce(s) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
         }
 
+        private var transaction: Span?
+        private var pageSpan: Span?
+        private var generation = 0
+        private var currentNavigation: WKNavigation?
+
+        private func finishTrace(_ status: SentrySpanStatus) {
+            CrashReporter.finish(pageSpan, status)
+            CrashReporter.finish(transaction, status)
+            pageSpan = nil
+            transaction = nil
+            currentNavigation = nil
+        }
+
+        private func beginTrace() -> Span? {
+            finishTrace(.cancelled)
+            generation += 1
+            let trace = CrashReporter.begin("web.load", operation: "ui.load")
+            trace?.setTag(value: path, key: "page")
+            transaction = trace
+            return trace
+        }
+
+        private func track(_ navigation: WKNavigation?) {
+            currentNavigation = navigation
+            if navigation == nil { finishTrace(.internalError) }
+        }
+
+        func teardown() {
+            generation += 1
+            finishTrace(.cancelled)
+        }
+
         func start() {
+            let trace = beginTrace()
+            let mine = generation
             Task {
                 do {
-                    try await storeAccessCookie()
-                    webView?.load(URLRequest(url: config.baseURL.appendingPathComponent(path)))
+                    try await CrashReporter.child(trace, "POST /api/access", operation: "http.client") { try await storeAccessCookie() }
+                    guard mine == generation else { return }
+                    pageSpan = trace?.startChild(operation: "browser", description: "page.load")
+                    track(webView?.load(URLRequest(url: config.baseURL.appendingPathComponent(path))))
                 } catch {
+                    guard mine == generation else { return }
+                    finishTrace(.internalError)
                     let text = AppModel.describe(error)
                     webView?.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:17px -apple-system;padding:24px;color:gray'>\(Self.escape(text))", baseURL: nil)
                 }
@@ -118,7 +159,11 @@ struct NodWebView: UIViewRepresentable {
         }
 
         @objc func reload() {
-            if let url = webView?.url, url.scheme != "data", url.absoluteString != "about:blank" { webView?.reload() } else { start() }
+            if let url = webView?.url, url.scheme != "data", url.absoluteString != "about:blank" {
+                let trace = beginTrace()
+                pageSpan = trace?.startChild(operation: "browser", description: "page.load")
+                track(webView?.reload())
+            } else { start() }
         }
 
         private func isNod(_ url: URL) -> Bool {
@@ -159,9 +204,19 @@ struct NodWebView: UIViewRepresentable {
             return nil
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { webView.scrollView.refreshControl?.endRefreshing() }
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { webView.scrollView.refreshControl?.endRefreshing() }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { webView.scrollView.refreshControl?.endRefreshing() }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            if navigation === currentNavigation { finishTrace(.ok) }
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            if navigation === currentNavigation { finishTrace(.internalError) }
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            webView.scrollView.refreshControl?.endRefreshing()
+            if navigation === currentNavigation { finishTrace(.internalError) }
+        }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { finishTrace(.internalError) }
     }
 }
 
