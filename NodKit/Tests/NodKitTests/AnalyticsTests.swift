@@ -134,6 +134,15 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertEqual(t.requests.count, 1)
     }
 
+    func testConsentWithdrawnBetweenBuildAndSendDropsEvent() async {
+        let t = RecordingTransport()
+        let a = make(store: MemStore(), transport: t)
+        a.setConsent(true)
+        a.beforeSend = { a.setConsent(false) }
+        await a.track(.appOpened)?.value
+        XCTAssertEqual(t.requests.count, 0)
+    }
+
     func testSendFailureFromError() {
         typealias F = AnalyticsEvent.SendFailure
         XCTAssertEqual(F(error: NodError.unauthorized), .unauthorized)

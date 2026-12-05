@@ -17,7 +17,7 @@ struct PrivacySettingsView: View {
                 }
             } footer: {
                 Text(config.analyticsConfigured
-                     ? "Anonyme Nutzungsdaten gehen an den eigenen OpenPanel-Server des Entwicklers. Keine Nachrichteninhalte."
+                     ? "Nutzungsdaten (welche Funktionen du nutzt) mit einer zufälligen Installationskennung gehen an den eigenen OpenPanel-Server des Entwicklers. Keine Nachrichteninhalte, keine Server-Adresse. Beim Abschalten wird die Kennung gelöscht."
                      : "Nicht konfiguriert in diesem Build.")
             }
             Section {
@@ -34,7 +34,7 @@ struct PrivacySettingsView: View {
                 }
             } footer: {
                 Text(CrashReporter.configured
-                     ? "Absturzberichte gehen an Sentry. Sie enthalten keine Nachrichten, keine Server-Adresse und keine Nutzer-ID; für die Absturzstatistik nutzt Sentry eine zufällige Installationskennung."
+                     ? "Absturzberichte gehen an Sentry (EU). Sie enthalten keine Nachrichten, keine Server-Adresse und keine Nutzerkennung."
                      : "Nicht konfiguriert in diesem Build.")
             }
         }

@@ -223,10 +223,10 @@ final class AppModel: ObservableObject {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let outbox, !snapshot.threadId.isEmpty, !text.isEmpty || !attachments.isEmpty else { return nil }
         let message = OutgoingMessage(threadId: snapshot.threadId, text: text)
-        analytics.track(.messageSent(source: source, attachments: attachments.count))
         Task {
             do {
                 try await outbox.enqueue(message, attachments: attachments)
+                analytics.track(.messageSent(source: source, attachments: attachments.count))
             } catch {
                 let failed = PendingSend(clientMessageId: message.clientMessageId, text: text,
                                          status: .failed("Nicht gespeichert: \(error.localizedDescription)"))

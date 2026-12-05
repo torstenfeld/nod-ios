@@ -27,6 +27,8 @@ public final class Analytics: @unchecked Sendable {
     private let globals: [String: AnalyticsValue]
     private let lock = NSLock()
 
+    var beforeSend: (@Sendable () async -> Void)?  // tests only
+
     public init(config: TelemetryConfig, store: ConsentStore, transport: HTTPTransport = URLSessionTransport(),
                 globals: [String: AnalyticsValue]) {
         self.config = config
@@ -57,10 +59,15 @@ public final class Analytics: @unchecked Sendable {
         return store.string(forKey: Self.installKey)
     }
 
+    private func snapshot() -> (granted: Bool, install: String?) {
+        lock.lock(); defer { lock.unlock() }
+        return (store.string(forKey: Self.consentKey) == "granted", store.string(forKey: Self.installKey))
+    }
+
     @discardableResult
     public func track(_ event: AnalyticsEvent) -> Task<Void, Never>? {
-        guard let base = config.openPanelURL, let cid = config.clientID, consent == .granted,
-              let profile = installID else { return nil }
+        guard let base = config.openPanelURL, let cid = config.clientID,
+              case let (granted, id) = snapshot(), granted, let profile = id else { return nil }
         var props = globals
         props.merge(event.properties) { _, new in new }
         var req = URLRequest(url: base.appendingPathComponent("track"))
@@ -79,6 +86,12 @@ public final class Analytics: @unchecked Sendable {
         req.httpBody = try? JSONEncoder().encode(Body(payload: .init(name: event.name, profileId: profile, properties: props)))
         let transport = transport
         let request = req
-        return Task { _ = try? await transport.send(request) }
+        let hook = beforeSend
+        return Task { [self] in
+            await hook?()
+            let now = snapshot()
+            guard now.granted, now.install == profile else { return }
+            _ = try? await transport.send(request)
+        }
     }
 }

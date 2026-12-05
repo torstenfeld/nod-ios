@@ -11,7 +11,7 @@ enum CrashReporter {
         get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
         set {
             UserDefaults.standard.set(newValue, forKey: key)
-            if newValue { startIfPossible() } else if SentrySDK.isEnabled { SentrySDK.close() }
+            if newValue { startIfPossible() } else if SentrySDK.isEnabled { DispatchQueue.global(qos: .utility).async { SentrySDK.close() } }
         }
     }
 
@@ -39,6 +39,7 @@ enum CrashReporter {
             options.enableCaptureFailedRequests = false
             options.enableSwizzling = false
             options.tracesSampleRate = 0
+            options.enableAutoSessionTracking = false
             options.beforeSend = { event in
                 guard CrashReporter.enabled else { return nil }
                 event.request = nil
