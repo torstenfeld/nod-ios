@@ -40,10 +40,12 @@ enum ServerDate {
 
 struct GeplantView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var tasks: [NodTask] = []
-    @State private var schedules: [Schedule] = []
-    @State private var loaded = false
+    @State private var fetched = false
     @State private var error: String?
+
+    private var tasks: [NodTask] { model.scheduled?.tasks ?? [] }
+    private var schedules: [Schedule] { model.scheduled?.schedules ?? [] }
+    private var loaded: Bool { fetched || model.scheduled != nil }
 
     private var running: [NodTask] {
         tasks.filter { [.working, .needsYou, .waiting].contains($0.status) }
@@ -167,14 +169,13 @@ struct GeplantView: View {
 
     private func load() async {
         do {
-            let result = try await model.loadScheduled()
-            tasks = result.tasks
-            schedules = result.schedules
+            try await model.refreshScheduled()
+            if Task.isCancelled { return }
             error = nil
         } catch {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled { return }
             self.error = AppModel.describe(error)
         }
-        loaded = true
+        fetched = true
     }
 }

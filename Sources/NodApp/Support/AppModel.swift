@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var keychainLocked = false
     /// Bumped after every successful full refresh; Geplant reloads on change.
     @Published private(set) var scheduledRevision = 0
+    @Published private(set) var scheduled: ScheduledSnapshot?
     /// Voice mode runs: the connection stays up in the background so replies keep arriving.
     @Published var voiceActive = false
 
@@ -34,6 +35,7 @@ final class AppModel: ObservableObject {
     private var approvals: ApprovalSender?
     private var loop: Task<Void, Never>?
     private var pendingRefresh: Task<Void, Never>?
+    private var scheduledLoad: (id: UUID, task: Task<Void, Error>)?
     /// Sends the outbox could not store: shown as failed entries, keeping their attachments for "Erneut senden".
     private var unsaved: [(send: PendingSend, attachments: [PendingAttachment])] = []
 
@@ -93,6 +95,7 @@ final class AppModel: ObservableObject {
         pause()
         Keychain.delete()
         // Signed out before the (awaited) wipe, so nothing reconnects or loads with the old config meanwhile.
+        resetScheduled()
         config = nil
         client = nil
         approvals = nil
@@ -106,6 +109,7 @@ final class AppModel: ObservableObject {
     /// Unsent messages, staged attachments, the web access cookie and cached images must not reach another
     /// server or outlive a sign-out. Awaited before the new config is used, so the new cookie is not removed.
     private func wipeLocalData() async {
+        resetScheduled()
         unsaved = []
         outbox = nil
         let fm = FileManager.default
@@ -119,6 +123,7 @@ final class AppModel: ObservableObject {
 
     private func use(_ config: ServerConfig) {
         let client = NodClient(config: config)
+        resetScheduled()
         self.config = config
         self.client = client
         outbox = Outbox(fileURL: Self.outboxURL, client: client) { [analytics] in
@@ -150,6 +155,7 @@ final class AppModel: ObservableObject {
                             opened = true
                             attempt = 0
                             connection = .live
+                            prefetchScheduled()
                         }
                         handle(event)
                     }
@@ -210,14 +216,35 @@ final class AppModel: ObservableObject {
         scheduledRevision += 1
     }
 
-    func loadScheduled() async throws -> (tasks: [NodTask], schedules: [Schedule]) {
+    private func resetScheduled() {
+        scheduledLoad?.task.cancel()
+        scheduledLoad = nil
+        scheduled = nil
+    }
+
+    /// All Geplant loads share one in-flight task; its result is published only while it is still the registered one.
+    func refreshScheduled() async throws {
+        if let running = scheduledLoad { return try await running.task.value }
         guard let client else { throw NodError.unauthorized }
-        return try await CrashReporter.measure("geplant.load", operation: "ui.load") { span in
-            let box = CrashReporter.SpanBox(span: span)
-            async let tasks = CrashReporter.child(box.span, "GET /api/tasks", operation: "http.client") { try await client.tasks() }
-            async let schedules = CrashReporter.child(box.span, "GET /api/schedules", operation: "http.client") { try await client.schedules() }
-            return try await (tasks, schedules)
+        let id = UUID()
+        let task = Task<Void, Error> { [weak self] in
+            guard let self else { return }
+            defer { if scheduledLoad?.id == id { scheduledLoad = nil } }
+            let result = try await CrashReporter.measure("geplant.load", operation: "ui.load") { span in
+                let box = CrashReporter.SpanBox(span: span)
+                async let tasks = CrashReporter.child(box.span, "GET /api/tasks", operation: "http.client") { try await client.tasks() }
+                async let schedules = CrashReporter.child(box.span, "GET /api/schedules", operation: "http.client") { try await client.schedules() }
+                return try await (tasks, schedules)
+            }
+            if scheduledLoad?.id == id { scheduled = ScheduledSnapshot(tasks: result.0, schedules: result.1, loadedAt: Date()) }
         }
+        scheduledLoad = (id, task)
+        try await task.value
+    }
+
+    private func prefetchScheduled() {
+        guard client != nil else { return }
+        Task { try? await refreshScheduled() }
     }
 
     // MARK: Actions
@@ -381,4 +408,10 @@ final class AppModel: ObservableObject {
         default: return error.localizedDescription
         }
     }
+}
+
+struct ScheduledSnapshot {
+    let tasks: [NodTask]
+    let schedules: [Schedule]
+    let loadedAt: Date
 }
