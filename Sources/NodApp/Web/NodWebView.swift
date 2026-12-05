@@ -8,6 +8,25 @@ private let hideChromeCSS = """
 .app-shell { flex-direction: column !important; }
 """
 
+/// Nod's bundle calls AbortSignal.any (Safari 17.4) and URL.parse (Safari 18) unguarded; older iOS needs them filled in.
+private let polyfillJS = """
+(function () {
+  if (!AbortSignal.any) {
+    AbortSignal.any = function (signals) {
+      var c = new AbortController();
+      for (var s of signals) {
+        if (s.aborted) { c.abort(s.reason); break; }
+        s.addEventListener('abort', function () { c.abort(this.reason); }, { once: true });
+      }
+      return c.signal;
+    };
+  }
+  if (!URL.parse) {
+    URL.parse = function (url, base) { try { return new URL(url, base); } catch (e) { return null; } };
+  }
+})();
+"""
+
 /// Embedded Nod page. The access cookie (HttpOnly) is fetched with the token and put into the persistent WKWebView store.
 struct NodWebView: UIViewRepresentable {
     let config: ServerConfig
@@ -17,6 +36,7 @@ struct NodWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let content = WKUserContentController()
+        content.addUserScript(WKUserScript(source: polyfillJS, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let js = "var s=document.createElement('style');s.textContent=`\(hideChromeCSS)`;document.documentElement.appendChild(s);"
         content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if path != "/vault" {
