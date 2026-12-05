@@ -40,5 +40,7 @@
     </array>
     <key>NodAppGroup</key>
     <string>group.de.torstenfeld.nod</string>
+    <key>NodKeychainGroup</key>
+    <string>$(AppIdentifierPrefix)de.torstenfeld.nod.shared</string>
 </dict>
 </plist>

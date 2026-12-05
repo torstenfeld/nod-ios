@@ -5,6 +5,7 @@
     <key>keychain-access-groups</key>
     <array>
         <string>$(AppIdentifierPrefix)de.torstenfeld.nod</string>
+        <string>$(AppIdentifierPrefix)de.torstenfeld.nod.shared</string>
     </array>
 </dict>
 </plist>

@@ -1,7 +1,6 @@
 import Foundation
 import ImageIO
 import NodKit
-import Security
 import UniformTypeIdentifiers
 import UIKit
 
@@ -39,6 +38,7 @@ final class ShareModel: ObservableObject {
     private var uploadedIds: [String]?
     private var attempt: (text: String, id: UUID, tried: Bool)?
     private var skipped = false
+    private var tokenRejected = false
 
     init(items: [NSExtensionItem], finish: @escaping (Bool) -> Void) {
         self.finish = finish
@@ -54,7 +54,7 @@ final class ShareModel: ObservableObject {
     }
 
     var canSend: Bool {
-        guard phase != .loading, phase != .sending, problem == nil else { return false }
+        guard phase != .loading, phase != .sending, problem == nil, !tokenRejected else { return false }
         guard !messageText.isEmpty || !files.isEmpty else { return false }
         return !needsSetup || !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -99,11 +99,21 @@ final class ShareModel: ObservableObject {
             } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
                 phase = .failed("Abgebrochen – bitte erneut versuchen")
             } catch NodError.unauthorized {
-                ShareKeychain.delete()
-                needsSetup = true
-                token = ""
-                notice = "Token ungültig – bitte neu eingeben."
-                phase = .failed(Self.describe(NodError.unauthorized))
+                // Uploads made with another token are not reused.
+                uploadedIds = nil
+                // The shared item is never deleted here: that would sign the app out behind the user's back.
+                let current = needsSetup || !ShareKeychain.isShared ? nil : ShareKeychain.load()
+                if current == config {
+                    tokenRejected = true
+                    phase = .failed("Token abgelehnt – bitte in der Nod-App neu anmelden.")
+                } else if current != nil {
+                    phase = .failed("Die Nod-App hat sich neu angemeldet – bitte erneut senden.")
+                } else {
+                    needsSetup = true
+                    token = ""
+                    notice = "Token ungültig – bitte neu eingeben."
+                    phase = .failed(Self.describe(NodError.unauthorized))
+                }
             } catch {
                 phase = .failed(Self.describe(error))
             }
@@ -256,34 +266,20 @@ struct ShareError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// xtool signs app and extension with separate keychain groups (no app group with an API key),
-/// so the extension keeps its own copy of URL + token, entered once in the share sheet.
+/// Uses only the keychain group shared with the app. Without it (e.g. xtool dev builds) the extension keeps
+/// its own copy, entered once in the share sheet.
 enum ShareKeychain {
-    private static var base: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "de.torstenfeld.nodios.server",
-         kSecAttrAccount as String: "config"]
-    }
+    private static let store = KeychainStore(
+        sharedGroup: KeychainGroup.resolve(Bundle.main.object(forInfoDictionaryKey: "NodKeychainGroup") as? String),
+        bundleID: Bundle.main.bundleIdentifier)
+
+    static var isShared: Bool { store.sharedGroup != nil }
 
     static func load() -> ServerConfig? {
-        var q = base
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return try? JSONDecoder().decode(ServerConfig.self, from: data)
+        (try? store.loadForExtension()).flatMap { try? JSONDecoder().decode(ServerConfig.self, from: $0) }
     }
 
     static func save(_ config: ServerConfig) throws {
-        delete()
-        var q = base
-        q[kSecValueData as String] = try JSONEncoder().encode(config)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(q as CFDictionary, nil)
-        guard status == errSecSuccess else { throw ShareError("Token konnte nicht gespeichert werden (OSStatus \(status))") }
-    }
-
-    static func delete() {
-        SecItemDelete(base as CFDictionary)
+        try store.save(JSONEncoder().encode(config))
     }
 }
