@@ -1,15 +1,17 @@
 import Foundation
 import NodKit
+import os
 
 /// Stores the whole `ServerConfig` (URL + token) in the keychain group shared with the extensions.
 enum Keychain {
     enum LoadResult { case found(ServerConfig), notFound, locked }
 
     private static let store = KeychainStore(
-        sharedGroup: KeychainGroup.resolve(Bundle.main.object(forInfoDictionaryKey: "NodKeychainGroup") as? String))
+        sharedGroup: KeychainGroup.resolve(Bundle.main.object(forInfoDictionaryKey: "NodKeychainGroup") as? String),
+        bundleID: Bundle.main.bundleIdentifier)
+    private static let log = Logger(subsystem: "de.torstenfeld.nodios", category: "keychain")
 
     static func load() -> LoadResult {
-        store.migrate()
         do {
             guard let data = try store.load(), let config = try? JSONDecoder().decode(ServerConfig.self, from: data)
             else { return .notFound }
@@ -24,7 +26,8 @@ enum Keychain {
     }
 
     static func delete() {
-        store.deleteAll()
+        let status = store.deleteAll()
+        if status != 0 { log.error("sign-out: keychain delete failed, OSStatus \(status, privacy: .public)") }
     }
 }
 

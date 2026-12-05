@@ -2,12 +2,14 @@ import Foundation
 import XCTest
 @testable import NodKit
 
-/// Items keyed by access group; "own" stands for the target's default group, i.e. what `group: nil` reaches.
+/// Items keyed by access group; "own" stands for the target's private group, i.e. what `group: nil` reaches.
 final class MemoryStore: CredentialStore, @unchecked Sendable {
     let sharedGroup: String?
     var items: [String: Data] = [:]
     var locked = false
     var sharedEntitled = true
+    var deleteStatus: Int32 = 0
+    var beforeInsert: (() -> Void)?
 
     init(sharedGroup: String?, items: [String: Data] = [:]) {
         self.sharedGroup = sharedGroup
@@ -28,7 +30,18 @@ final class MemoryStore: CredentialStore, @unchecked Sendable {
         items[key(group)] = data
     }
 
-    func delete(group: String?) { items[key(group)] = nil }
+    func insert(_ data: Data, group: String) throws -> Bool {
+        beforeInsert?()
+        if locked || !sharedEntitled { throw Failure() }
+        if items[group] != nil { return false }
+        items[group] = data
+        return true
+    }
+
+    func delete(group: String?) -> Int32 {
+        items[key(group)] = nil
+        return deleteStatus
+    }
 }
 
 final class SharedCredentialsTests: XCTestCase {
@@ -43,16 +56,31 @@ final class SharedCredentialsTests: XCTestCase {
         XCTAssertEqual(KeychainGroup.resolve(shared), shared)
     }
 
+    func testOwnGroupIsTeamPrefixPlusBundleID() {
+        XCTAssertEqual(KeychainGroup.own(shared: shared, bundleID: "de.torstenfeld.nod.share"), "TEAM.de.torstenfeld.nod.share")
+        XCTAssertNil(KeychainGroup.own(shared: shared, bundleID: nil))
+        XCTAssertNil(KeychainGroup.own(shared: "noprefix", bundleID: "de.torstenfeld.nod"))
+    }
+
+    // MARK: App
+
     func testMigrationMovesLegacyItem() {
         let store = MemoryStore(sharedGroup: shared, items: ["own": old])
         store.migrate()
         XCTAssertEqual(store.items, [shared: old])
     }
 
-    func testMigrationLeavesExistingSharedItem() {
+    func testMigrationKeepsExistingSharedItemAndDropsLegacy() {
         let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
         store.migrate()
-        XCTAssertEqual(store.items, ["own": old, shared: new])
+        XCTAssertEqual(store.items, [shared: new])
+    }
+
+    func testMigrationKeepsSharedItemInsertedMeanwhile() {
+        let store = MemoryStore(sharedGroup: shared, items: ["own": old])
+        store.beforeInsert = { store.items[self.shared] = self.new }
+        store.migrate()
+        XCTAssertEqual(store.items, [shared: new])
     }
 
     func testMigrationWithoutSharedGroupDoesNothing() {
@@ -61,7 +89,7 @@ final class SharedCredentialsTests: XCTestCase {
         XCTAssertEqual(store.items, ["own": old])
     }
 
-    func testMigrationKeepsLegacyWhenSharedWriteFails() {
+    func testMigrationKeepsLegacyWhenSharedInsertFails() {
         let store = MemoryStore(sharedGroup: shared, items: ["own": old])
         store.sharedEntitled = false
         store.migrate()
@@ -75,30 +103,20 @@ final class SharedCredentialsTests: XCTestCase {
         XCTAssertEqual(store.items, ["own": old])
     }
 
-    func testDeleteAllRemovesSharedAndLegacy() {
-        let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
-        store.deleteAll()
-        XCTAssertEqual(store.items, [:])
-    }
-
-    func testDeleteOwnCopyKeepsSharedItem() throws {
-        let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
-        store.deleteOwnCopy()
-        XCTAssertEqual(store.items, [shared: new])
-        XCTAssertEqual(try store.load(), new)
-    }
-
-    func testLoadPrefersSharedAndDropsLegacyCopy() throws {
+    func testLoadMigratesAndPrefersShared() throws {
         let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
         XCTAssertEqual(try store.load(), new)
         XCTAssertEqual(store.items, [shared: new])
+
+        let legacyOnly = MemoryStore(sharedGroup: shared, items: ["own": old])
+        XCTAssertEqual(try legacyOnly.load(), old)
+        XCTAssertEqual(legacyOnly.items, [shared: old])
     }
 
     func testLoadFallsBackToOwnCopy() throws {
-        let store = MemoryStore(sharedGroup: shared, items: ["own": old])
-        XCTAssertEqual(try store.load(), old)
-        store.sharedEntitled = false
-        XCTAssertEqual(try store.load(), old)
+        let unentitled = MemoryStore(sharedGroup: shared, items: ["own": old])
+        unentitled.sharedEntitled = false
+        XCTAssertEqual(try unentitled.load(), old)
         XCTAssertEqual(try MemoryStore(sharedGroup: nil, items: ["own": old]).load(), old)
     }
 
@@ -117,5 +135,37 @@ final class SharedCredentialsTests: XCTestCase {
         fallback.sharedEntitled = false
         try fallback.save(new)
         XCTAssertEqual(fallback.items, ["own": new])
+    }
+
+    func testDeleteAllRemovesSharedAndLegacy() {
+        let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
+        XCTAssertEqual(store.deleteAll(), 0)
+        XCTAssertEqual(store.items, [:])
+    }
+
+    func testDeleteAllReportsFailure() {
+        let store = MemoryStore(sharedGroup: shared, items: [shared: new])
+        store.deleteStatus = -25308
+        XCTAssertEqual(store.deleteAll(), -25308)
+    }
+
+    // MARK: Extension
+
+    func testExtensionUsesOnlySharedAndDropsOwnCopy() throws {
+        let store = MemoryStore(sharedGroup: shared, items: ["own": old, shared: new])
+        XCTAssertEqual(try store.loadForExtension(), new)
+        XCTAssertEqual(store.items, [shared: new])
+    }
+
+    func testExtensionIgnoresOwnCopyAfterAppSignOut() throws {
+        let store = MemoryStore(sharedGroup: shared, items: ["own": old])
+        XCTAssertNil(try store.loadForExtension())
+        XCTAssertEqual(store.items, [:])
+    }
+
+    func testExtensionWithoutSharedGroupUsesOwnCopyAndDeletesNothing() throws {
+        let store = MemoryStore(sharedGroup: nil, items: ["own": old])
+        XCTAssertEqual(try store.loadForExtension(), old)
+        XCTAssertEqual(store.items, ["own": old])
     }
 }

@@ -38,6 +38,7 @@ final class ShareModel: ObservableObject {
     private var uploadedIds: [String]?
     private var attempt: (text: String, id: UUID, tried: Bool)?
     private var skipped = false
+    private var tokenRejected = false
 
     init(items: [NSExtensionItem], finish: @escaping (Bool) -> Void) {
         self.finish = finish
@@ -53,7 +54,7 @@ final class ShareModel: ObservableObject {
     }
 
     var canSend: Bool {
-        guard phase != .loading, phase != .sending, problem == nil else { return false }
+        guard phase != .loading, phase != .sending, problem == nil, !tokenRejected else { return false }
         guard !messageText.isEmpty || !files.isEmpty else { return false }
         return !needsSetup || !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -98,14 +99,21 @@ final class ShareModel: ObservableObject {
             } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
                 phase = .failed("Abgebrochen – bitte erneut versuchen")
             } catch NodError.unauthorized {
-                // Never the shared item: that would sign the app out behind the user's back.
-                ShareKeychain.deleteOwnCopy()
-                needsSetup = ShareKeychain.load() == nil
-                if needsSetup {
+                // Uploads made with another token are not reused.
+                uploadedIds = nil
+                // The shared item is never deleted here: that would sign the app out behind the user's back.
+                let current = needsSetup || !ShareKeychain.isShared ? nil : ShareKeychain.load()
+                if current == config {
+                    tokenRejected = true
+                    phase = .failed("Token abgelehnt – bitte in der Nod-App neu anmelden.")
+                } else if current != nil {
+                    phase = .failed("Die Nod-App hat sich neu angemeldet – bitte erneut senden.")
+                } else {
+                    needsSetup = true
                     token = ""
                     notice = "Token ungültig – bitte neu eingeben."
+                    phase = .failed(Self.describe(NodError.unauthorized))
                 }
-                phase = .failed(Self.describe(NodError.unauthorized))
             } catch {
                 phase = .failed(Self.describe(error))
             }
@@ -258,21 +266,20 @@ struct ShareError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Reads the keychain group shared with the app first, then the extension's own copy from before it.
-/// Without the shared group (e.g. xtool dev builds) the token is entered once in the share sheet.
+/// Uses only the keychain group shared with the app. Without it (e.g. xtool dev builds) the extension keeps
+/// its own copy, entered once in the share sheet.
 enum ShareKeychain {
     private static let store = KeychainStore(
-        sharedGroup: KeychainGroup.resolve(Bundle.main.object(forInfoDictionaryKey: "NodKeychainGroup") as? String))
+        sharedGroup: KeychainGroup.resolve(Bundle.main.object(forInfoDictionaryKey: "NodKeychainGroup") as? String),
+        bundleID: Bundle.main.bundleIdentifier)
+
+    static var isShared: Bool { store.sharedGroup != nil }
 
     static func load() -> ServerConfig? {
-        (try? store.load()).flatMap { try? JSONDecoder().decode(ServerConfig.self, from: $0) }
+        (try? store.loadForExtension()).flatMap { try? JSONDecoder().decode(ServerConfig.self, from: $0) }
     }
 
     static func save(_ config: ServerConfig) throws {
         try store.save(JSONEncoder().encode(config))
-    }
-
-    static func deleteOwnCopy() {
-        store.deleteOwnCopy()
     }
 }
