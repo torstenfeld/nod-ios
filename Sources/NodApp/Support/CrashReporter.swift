@@ -59,14 +59,19 @@ enum CrashReporter {
         return SentrySDK.startTransaction(name: name, operation: operation)
     }
 
+    // No beforeSendTransaction under NoUIFramework: an unfinished transaction is never sent, so opt-out means not finishing.
+    static func finish(_ span: Span?, _ status: SentrySpanStatus) {
+        if enabled { span?.finish(status: status) }
+    }
+
     nonisolated(nonsending) static func measure<T>(_ name: String, operation: String, _ body: (Span?) async throws -> T) async rethrows -> T {
         let span = begin(name, operation: operation)
         do {
             let result = try await body(span)
-            span?.finish(status: .ok)
+            finish(span, .ok)
             return result
         } catch {
-            span?.finish(status: .internalError)
+            finish(span, .internalError)
             throw error
         }
     }
