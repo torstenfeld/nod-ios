@@ -4,5 +4,6 @@
 set -euo pipefail
 rsync -a --delete --exclude .git --exclude .build --exclude /xtool --exclude .superpowers --exclude NodKit/.build \
   /mnt/c/src/nod-ios/ ~/nod-build/
+python3 ~/nod-build/scripts/inject-telemetry.py ~/nod-build/NodApp-Info.plist ~/.config/nod-ios/env
 cd ~/nod-build
 exec ~/.local/bin/xtool "$@"
