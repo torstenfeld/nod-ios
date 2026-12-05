@@ -10,8 +10,11 @@ final class ScriptedTransport: HTTPTransport, @unchecked Sendable {
     var replies: [Reply] = []
     var requests: [URLRequest] = []
     var delay: UInt64 = 0
+    /// Runs once, inside the next request (to hold it open).
+    var gate: (@Sendable () async -> Void)?
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.append(request)
+        if let g = gate { gate = nil; await g() }
         if delay > 0 { try await Task.sleep(nanoseconds: delay) }
         let r = replies.isEmpty ? Reply.ok("{}") : replies.removeFirst()
         func resp(_ s: Int) -> HTTPURLResponse { HTTPURLResponse(url: request.url!, statusCode: s, httpVersion: nil, headerFields: nil)! }
@@ -203,5 +206,23 @@ final class OutboxTests: XCTestCase {
         let t = ScriptedTransport(); t.replies = [.ok(okSubmit)]
         await make(t).flush()
         XCTAssertEqual(t.bodies().first?["clientMessageId"] as? String, m.clientMessageId.uuidString.lowercased())
+    }
+
+    func testEnqueueDuringFlushIsSentByThatFlush() async throws {
+        let t = ScriptedTransport(); t.replies = [.ok(okSubmit), .ok(okSubmit)]
+        let (started, didStart) = AsyncStream.makeStream(of: Void.self)
+        let (release, doRelease) = AsyncStream.makeStream(of: Void.self)
+        t.gate = { didStart.yield(); for await _ in release { break } }
+        let o = make(t)
+        try await o.enqueue(msg("a"), attachments: [])
+        async let running: Void = o.flush()
+        for await _ in started { break }
+        try await o.enqueue(msg("b"), attachments: [])
+        await o.flush()  // returns at once: a flush is running
+        doRelease.yield()
+        await running
+        XCTAssertEqual(t.bodies().map { $0["text"] as? String }, ["a", "b"])
+        let left = await o.items
+        XCTAssertTrue(left.isEmpty)
     }
 }

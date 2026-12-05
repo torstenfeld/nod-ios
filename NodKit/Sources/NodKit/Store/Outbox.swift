@@ -67,13 +67,19 @@ public actor Outbox {
 
     public func discard(id: UUID) throws { try remove(id) }
 
+    /// A flush called while one runs returns at once; the running one re-reads the file until nothing waits,
+    /// so items queued meanwhile go out with it. Every `true` from `process` leaves its item non-waiting.
     public func flush() async {
         guard !flushing else { return }
         flushing = true
         defer { flushing = false }
-        guard (try? reload()) != nil else { return }
-        for id in stored.filter({ $0.status == .waiting || $0.status == .sending }).map(\.id) {
-            guard await process(id) else { return }
+        while true {
+            guard (try? reload()) != nil else { return }
+            let ids = stored.filter { $0.status == .waiting || $0.status == .sending }.map(\.id)
+            if ids.isEmpty { return }
+            for id in ids {
+                guard await process(id) else { return }
+            }
         }
     }
 
