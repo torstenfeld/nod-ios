@@ -78,7 +78,7 @@ Without the file, both channels stay off.
 
 ### TestFlight
 
-`scripts/mac-testflight.sh` generates an Xcode project from the package (`xtool dev generate-xcode-project` plus `scripts/prepare-xcode-project.py`), archives it on a Mac over SSH, uploads it to App Store Connect and sends debug symbols to Sentry. It reads the Mac address, Apple team ID and paths from `~/.config/nod-ios/testflight.env`; the header of the script lists the keys.
+`scripts/mac-testflight.sh` builds the committed `HEAD` (via `git archive`, uncommitted changes are left out). It generates an Xcode project from the package (`xtool dev generate-xcode-project` plus `scripts/prepare-xcode-project.py`), archives it on a Mac over SSH, uploads it to App Store Connect and sends debug symbols to Sentry. It reads the Mac address, Apple team ID, paths and the optional Sentry org/project (`NOD_SENTRY_ORG`, `NOD_SENTRY_PROJECT`; without them the symbol upload is skipped) from `~/.config/nod-ios/testflight.env`; the header of the script lists the keys. `--no-upload` only exports the archive and skips both uploads. The App Store Connect key is copied to the Mac for the build and deleted there afterwards.
 
 ## Status
 
