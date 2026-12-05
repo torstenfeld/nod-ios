@@ -13,6 +13,8 @@ SSH=/mnt/c/Windows/System32/OpenSSH/ssh.exe
 BUILD=$(date -u +%Y%m%d%H%M)
 UPLOAD=1; [ "${1:-}" = "--no-upload" ] && UPLOAD=0
 mac() { "$SSH" -o BatchMode=yes "$MAC" "$@"; }
+# One run at a time: runs share the remote tree, export options and the GUI launcher.
+mkdir -p ~/.cache; exec 9>~/.cache/nod-testflight.lock; flock -n 9 || { echo "another TestFlight run is active"; exit 1; }
 
 rsync -a --delete --exclude .git --exclude .build --exclude /xtool --exclude .superpowers --exclude NodKit/.build \
   /mnt/c/src/nod-ios/ ~/nod-build/
@@ -25,8 +27,10 @@ python3 scripts/inject-telemetry.py NodApp-Info.plist "$envfile"
 python3 scripts/prepare-xcode-project.py xtool/.xtool-tmp . "$BUILD" "$TEAM"
 
 mac "[ -d /Volumes/DevVolume ] || hdiutil attach -nobrowse $IMAGE >/dev/null"
-# App Store Connect API key from xtool login: Xcode cloud-signs with it, so the (SSH-locked) keychain is not needed.
+# App Store Connect API key from the xtool login: lets xcodebuild manage profiles and upload without an Apple ID session.
 read -r KEY_ID ISSUER < <(python3 -c "import json,os;d=json.load(open(os.path.expanduser(\"~/.config/xtool/data/XTLAuthToken\")))[\"appStoreConnect\"][\"_0\"];print(d[\"id\"],d[\"issuerID\"])")
+# Both end up in remote shell commands: accept only their documented formats.
+[[ $KEY_ID =~ ^[A-Z0-9]{10}$ && $ISSUER =~ ^[0-9a-f-]{36}$ ]] || { echo "unexpected ASC key id/issuer format"; exit 1; }
 python3 -c "import json,os;print(json.load(open(os.path.expanduser(\"~/.config/xtool/data/XTLAuthToken\")))[\"appStoreConnect\"][\"_0\"][\"pem\"])"   | mac "mkdir -p $REMOTE/keys && chmod 700 $REMOTE/keys && umask 077 && cat > $REMOTE/keys/AuthKey_$KEY_ID.p8"
 AUTH="-authenticationKeyPath $REMOTE/keys/AuthKey_$KEY_ID.p8 -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER"
 tar --exclude=.build --exclude=./xtool/NodApp.app --exclude=./xtool/NodApp.dSYM -czf - . \
@@ -49,8 +53,9 @@ mac "cat > $REMOTE/ExportOptions.plist" < /tmp/ExportOptions.plist
 echo "== archive build $BUILD"
 mac "cd $REMOTE/src && export DEVELOPER_DIR=$XCODE && xcodebuild -workspace xtool/NodApp.xcworkspace -scheme NodApp-App \
   -configuration Release -destination generic/platform=iOS -archivePath $REMOTE/out/NodApp-$BUILD.xcarchive \
-  -derivedDataPath $REMOTE/dd -clonedSourcePackagesDirPath $REMOTE/spm CODE_SIGNING_ALLOWED=NO archive 2>&1 \
-  | grep -E 'error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)' | tail -40"
+  -derivedDataPath $REMOTE/dd -clonedSourcePackagesDirPath $REMOTE/spm CODE_SIGNING_ALLOWED=NO archive > $REMOTE/archive-$BUILD.log 2>&1; \
+  rc=\$?; grep -E 'error:|ARCHIVE (SUCCEEDED|FAILED)' $REMOTE/archive-$BUILD.log | tail -20; exit \$rc" \
+  || { echo "archive failed, log: $REMOTE/archive-$BUILD.log"; exit 1; }
 echo "== export ($([ $UPLOAD = 1 ] && echo upload || echo local)) in the Mac GUI session (keychain is locked over SSH)"
 mac "cat > $REMOTE/export.command && chmod +x $REMOTE/export.command" <<EOF
 #!/bin/bash
@@ -63,7 +68,8 @@ osascript -e "tell application \"Terminal\" to close (every window whose name co
 EOF
 mac "rm -f $REMOTE/export.done; open -a Terminal $REMOTE/export.command"
 for _ in $(seq 1 120); do mac "[ -f $REMOTE/export.done ]" && break; sleep 5; done
-mac "echo exit \$(cat $REMOTE/export.done 2>/dev/null || echo timeout); grep -E \"error|EXPORT (SUCCEEDED|FAILED)|[Uu]pload\" $REMOTE/export.log | tail -15"
+mac "grep -E \"error|EXPORT (SUCCEEDED|FAILED)|Upload succeeded\" $REMOTE/export.log | tail -15; [ \"\$(cat $REMOTE/export.done 2>/dev/null)\" = 0 ]" \
+  || { echo "export/upload failed or timed out, log: $REMOTE/export.log"; exit 1; }
 
 # dSYMs to Sentry (the logged-in sentry CLI lives in WSL).
 rm -rf ~/nod-build/archive-dsyms && mkdir -p ~/nod-build/archive-dsyms

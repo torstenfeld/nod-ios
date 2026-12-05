@@ -14,10 +14,22 @@ import sys
 from pathlib import Path
 
 
+def app_target_block(text: str) -> tuple[int, int]:
+    """Start/end of the PBXNativeTarget object for NodApp-App, verified to be an application."""
+    # Object IDs are hex or, in xtool's output, quoted names like "xtool:NodApp".
+    m = re.search(r'^\t\t(?:\w+|"[^"\n]+") /\* NodApp-App \*/ = \{\n\t\t\tisa = PBXNativeTarget;\n', text, re.M)
+    if not m:
+        sys.exit("app target NodApp-App not found")
+    end = text.index("\n\t\t};", m.end())
+    if 'productType = "com.apple.product-type.application";' not in text[m.start():end]:
+        sys.exit("NodApp-App is not an application target")
+    return m.start(), end
+
+
 def patch_pbxproj(path: Path, assets_rel: str, team: str) -> None:
     text = path.read_text()
-    if "Assets.xcassets" not in text:
-        file_ref, build_file, phase = "A55E7C0000000000000000A1", "A55E7C0000000000000000A2", "A55E7C0000000000000000A3"
+    file_ref, build_file, phase = "A55E7C0000000000000000A1", "A55E7C0000000000000000A2", "A55E7C0000000000000000A3"
+    if phase not in text:
         text = text.replace(
             "/* Begin PBXFileReference section */",
             "/* Begin PBXFileReference section */\n"
@@ -42,13 +54,16 @@ def patch_pbxproj(path: Path, assets_rel: str, team: str) -> None:
             text = text.replace("/* Begin PBXSourcesBuildPhase section */",
                                 "/* Begin PBXResourcesBuildPhase section */\n" + resources
                                 + "/* End PBXResourcesBuildPhase section */\n\n/* Begin PBXSourcesBuildPhase section */")
-        # Attach the phase to the app target (the native target whose productType is application).
-        marker = 'Build configuration list for PBXNativeTarget "NodApp-App"'
-        if marker not in text:
-            sys.exit("app target NodApp-App not found")
-        phases = text.index("buildPhases = (", text.index(marker))
+        # Attach the phase to the app target: its own object block, which must be an application target.
+        start, end = app_target_block(text)
+        phases = text.index("buildPhases = (", start)
+        if phases > end:
+            sys.exit("app target has no buildPhases")
         insert_at = text.index("\n", phases) + 1
         text = text[:insert_at] + f"\t\t\t\t{phase} /* Resources */,\n" + text[insert_at:]
+    start, end = app_target_block(text)
+    if f"{phase} /* Resources */" not in text[start:end]:
+        sys.exit("asset catalog phase is not attached to the app target")
     text = re.sub(r"(buildSettings = \{\n)", r"\1\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;\n"
                   rf"\t\t\t\tDEVELOPMENT_TEAM = {team};\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n", text)
     path.write_text(text)
