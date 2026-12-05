@@ -51,6 +51,9 @@ struct RootView: View {
                 .tag("mehr")
         }
         .sheet(isPresented: $voice.open) { VoiceView(model: model, autostart: voice.autostart) }
+        // Replaced by onboarding / re-auth: the sheet goes with it (VoiceView.onDisappear ends the controller)
+        // and must not come back on its own after the next sign-in.
+        .onDisappear { voice.open = false }
     }
 }
 
