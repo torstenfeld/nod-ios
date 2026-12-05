@@ -28,7 +28,7 @@ Your messages, voice transcripts, shared items and attachments go only to the se
 
 Two optional telemetry channels exist. Both are off unless the build includes their keys, and both skip content, server addresses and tokens:
 
-- **Crash and performance data** (Sentry): crash reports and load times. Can be switched off in *More → Privacy*.
+- **Crash and performance data** (Sentry): crash reports and load times. On by default when configured; can be switched off in *More → Privacy*.
 - **Usage statistics** (self-hosted OpenPanel): only after the user opts in, and deleted from the device on withdrawal.
 
 The privacy policy for the TestFlight build is in [PRIVACY.md](PRIVACY.md) (German and English).
@@ -69,7 +69,7 @@ Builds pick up keys from an env file outside the repo (`~/.config/nod-ios/env`) 
 ```sh
 OPENPANEL_URL=https://openpanel.example.com
 OPENPANEL_CLIENT_ID=...
-OPENPANEL_CLIENT_SECRET=...   # write-only client
+OPENPANEL_CLIENT_SECRET=...   # write-only client; it ships inside the app, so treat it as public
 SENTRY_DSN=https://...@....ingest.de.sentry.io/...
 NOD_ENV=dev
 ```

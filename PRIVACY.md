@@ -10,7 +10,7 @@ Nod iOS ist eine App für **deinen eigenen Nod-Server**, einen selbst gehosteten
 
 ## Deine Inhalte und dein Nod-Server
 
-Nachrichten, Antworten, Freigaben, Anhänge, geteilte Links und Bilder sowie die eingebetteten Nod-Seiten (Apps, Vault, Kanäle) laufen direkt zwischen der App und deinem Nod-Server. Für die Verarbeitung dort ist der Betreiber dieses Servers verantwortlich, also in der Regel du selbst. Die Server-Adresse und dein Zugangstoken speichert die App im Schlüsselbund deines iPhones. Zuletzt geladene Chats und noch nicht gesendete Nachrichten bleiben lokal auf dem Gerät, bis du dich abmeldest oder die App löschst.
+Nachrichten, Antworten, Freigaben, Anhänge, geteilte Links und Bilder sowie die eingebetteten Nod-Seiten (Apps, Vault, Kanäle) laufen direkt zwischen der App und deinem Nod-Server. Für die Verarbeitung dort ist der Betreiber dieses Servers verantwortlich, also in der Regel du selbst. Die Server-Adresse und dein Zugangstoken speichert die App im Schlüsselbund deines iPhones. Zuletzt geladene Chats und noch nicht gesendete Nachrichten bleiben lokal auf dem Gerät, bis du dich abmeldest oder die App löschst. Öffnest du einen Link oder zeigt eine eingebettete Nod-Seite Inhalte von anderen Anbietern, lädt die App diese direkt von dort; diese Anbieter sehen dann deine IP-Adresse.
 
 ## Mikrofon, Spracherkennung und Face ID
 
@@ -47,7 +47,7 @@ Die IP-Adresse wird nur zur groben Standortbestimmung verwendet und nicht in der
 
 ## Teilen-Erweiterung und Widget
 
-Die Teilen-Erweiterung sendet geteilte Inhalte nur an deinen Nod-Server und speichert dafür eine eigene Kopie von Server-Adresse und Token im Schlüsselbund. Teilen-Erweiterung und Widget senden keine Absturz-, Leistungs- oder Statistikdaten.
+Die Teilen-Erweiterung sendet geteilte Inhalte nur an deinen Nod-Server. Sie nutzt dafür dieselbe Server-Adresse und dasselbe Token wie die App, gemeinsam im Schlüsselbund dieses Geräts gespeichert. Teilen-Erweiterung und Widget senden keine Absturz-, Leistungs- oder Statistikdaten.
 
 ## Was nicht passiert
 
@@ -73,7 +73,7 @@ Nod iOS is an app for **your own Nod server**, a self-hosted AI agent. Everythin
 
 ## Your content and your Nod server
 
-Messages, replies, approvals, attachments, shared links and images, and the embedded Nod pages (Apps, Vault, Channels) travel directly between the app and your Nod server. The operator of that server, usually you, is responsible for processing there. The app stores the server address and your access token in your iPhone's keychain. Recently loaded chats and unsent messages stay on the device until you sign out or delete the app.
+Messages, replies, approvals, attachments, shared links and images, and the embedded Nod pages (Apps, Vault, Channels) travel directly between the app and your Nod server. The operator of that server, usually you, is responsible for processing there. The app stores the server address and your access token in your iPhone's keychain. Recently loaded chats and unsent messages stay on the device until you sign out or delete the app. If you open a link, or an embedded Nod page shows content from other providers, the app loads it directly from them, and they see your IP address.
 
 ## Microphone, speech recognition and Face ID
 
@@ -97,7 +97,7 @@ The IP address is used only for the approximate location and is not stored in th
 
 ## Share extension and widget
 
-The share extension sends shared content only to your Nod server and keeps its own copy of the server address and token in the keychain. Neither the share extension nor the widget sends crash, performance or statistics data.
+The share extension sends shared content only to your Nod server. It uses the same server address and token as the app, shared through this device's keychain. Neither the share extension nor the widget sends crash, performance or statistics data.
 
 ## Your rights
 
