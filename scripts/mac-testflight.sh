@@ -48,6 +48,7 @@ AUTH="-authenticationKeyPath $REMOTE/keys/AuthKey_$KEY_ID.p8 -authenticationKeyI
 tar --exclude=.build --exclude=./xtool/NodApp.app --exclude=./xtool/NodApp.dSYM -czf - . \
   | mac "rm -rf $REMOTE/src && mkdir -p $REMOTE/src && tar -xzf - -C $REMOTE/src"
 
+
 OPTIONS=$(mktemp); trap 'rm -f "$envfile" "$OPTIONS"' EXIT
 cat > "$OPTIONS" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -63,26 +64,42 @@ cat > "$OPTIONS" <<EOF
 EOF
 mac "cat > $REMOTE/ExportOptions.plist" < "$OPTIONS"
 
-echo "== archive build $BUILD"
-mac "cd $REMOTE/src && export DEVELOPER_DIR=$XCODE && xcodebuild -workspace xtool/NodApp.xcworkspace -scheme NodApp-App \
-  -configuration Release -destination generic/platform=iOS -archivePath $REMOTE/out/NodApp-$BUILD.xcarchive \
-  -derivedDataPath $REMOTE/dd -clonedSourcePackagesDirPath $REMOTE/spm CODE_SIGNING_ALLOWED=NO archive > $REMOTE/archive-$BUILD.log 2>&1; \
-  rc=\$?; grep -E 'error:|ARCHIVE (SUCCEEDED|FAILED)' $REMOTE/archive-$BUILD.log | tail -20; exit \$rc" \
-  || { echo "archive failed, log: $REMOTE/archive-$BUILD.log"; exit 1; }
-echo "== export ($([ $UPLOAD = 1 ] && echo upload || echo local)) in the Mac GUI session (keychain is locked over SSH)"
-mac "cat > $REMOTE/export.command && chmod +x $REMOTE/export.command" <<EOF
+# Archive and export run as a .command in the Mac's logged-in GUI session: over SSH the login keychain is locked
+# (errSecInternalComponent), and a signed archive is needed so entitlements and $(AppIdentifierPrefix) resolve.
+printf 'XCODE=%q\nREMOTE=%q\nBUILD=%q\nAUTH=%q\n' "$XCODE" "$REMOTE" "$BUILD" "$AUTH" | mac "cat > $REMOTE/release.env"
+mac "cat > $REMOTE/release.command && chmod +x $REMOTE/release.command" <<'EOF'
 #!/bin/bash
+. "$(dirname "$0")/release.env"
 export DEVELOPER_DIR=$XCODE
-rm -f $REMOTE/export.done
-xcodebuild -exportArchive -archivePath $REMOTE/out/NodApp-$BUILD.xcarchive -exportOptionsPlist $REMOTE/ExportOptions.plist \
-  -exportPath $REMOTE/out/export-$BUILD -allowProvisioningUpdates $AUTH > $REMOTE/export.log 2>&1
-echo \$? > $REMOTE/export.done
-osascript -e "tell application \"Terminal\" to close (every window whose name contains \"export.command\")" >/dev/null 2>&1 &
+rm -f "$REMOTE/release.done"
+cd "$REMOTE/src"
+# shellcheck disable=SC2086
+if xcodebuild -workspace xtool/NodApp.xcworkspace -scheme NodApp-App -configuration Release -destination generic/platform=iOS \
+    -archivePath "$REMOTE/out/NodApp-$BUILD.xcarchive" -derivedDataPath "$REMOTE/dd" -clonedSourcePackagesDirPath "$REMOTE/spm" \
+    -allowProvisioningUpdates $AUTH archive > "$REMOTE/archive-$BUILD.log" 2>&1; then
+  app="$REMOTE/out/NodApp-$BUILD.xcarchive/Products/Applications/NodApp-App.app"
+  for b in "$app" "$app"/PlugIns/*.appex; do echo "== $(basename "$b")"; codesign -d --entitlements :- "$b" 2>/dev/null; done \
+    > "$REMOTE/entitlements-$BUILD.txt"
+  # shellcheck disable=SC2086
+  xcodebuild -exportArchive -archivePath "$REMOTE/out/NodApp-$BUILD.xcarchive" -exportOptionsPlist "$REMOTE/ExportOptions.plist" \
+    -exportPath "$REMOTE/out/export-$BUILD" -allowProvisioningUpdates $AUTH > "$REMOTE/export-$BUILD.log" 2>&1
+  echo $? > "$REMOTE/release.done"
+else
+  echo 1 > "$REMOTE/release.done"
+fi
+osascript -e 'tell application "Terminal" to close (every window whose name contains "release.command")' >/dev/null 2>&1 &
 EOF
-mac "rm -f $REMOTE/export.done; open -a Terminal $REMOTE/export.command"
-for _ in $(seq 1 120); do mac "[ -f $REMOTE/export.done ]" && break; sleep 5; done
-mac "grep -E \"error|EXPORT (SUCCEEDED|FAILED)|Upload succeeded\" $REMOTE/export.log | tail -15; [ \"\$(cat $REMOTE/export.done 2>/dev/null)\" = 0 ]" \
-  || { echo "export/upload failed or timed out, log: $REMOTE/export.log"; exit 1; }
+echo "== archive + export build $BUILD (Mac GUI session)"
+mac "rm -f $REMOTE/release.done; open -a Terminal $REMOTE/release.command"
+for _ in $(seq 1 240); do mac "[ -f $REMOTE/release.done ]" && break; sleep 5; done
+mac "cat > $REMOTE/release-check.sh" <<'EOF'
+. "$(dirname "$0")/release.env"
+grep -E 'error:|ARCHIVE (SUCCEEDED|FAILED)' "$REMOTE/archive-$BUILD.log" | tail -10
+grep -E 'error|EXPORT (SUCCEEDED|FAILED)|Upload succeeded' "$REMOTE/export-$BUILD.log" 2>/dev/null | tail -10
+echo "== entitlements"; grep -E '^==|keychain-access-groups|<string>' "$REMOTE/entitlements-$BUILD.txt" 2>/dev/null
+[ "$(cat "$REMOTE/release.done" 2>/dev/null)" = 0 ]
+EOF
+mac "bash $REMOTE/release-check.sh" || { echo "archive/export failed or timed out, logs in $REMOTE"; exit 1; }
 
 # dSYMs to Sentry (the logged-in sentry CLI lives in WSL).
 rm -rf ~/nod-build/archive-dsyms && mkdir -p ~/nod-build/archive-dsyms
