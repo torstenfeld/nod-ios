@@ -110,7 +110,7 @@ final class OutboxTests: XCTestCase {
 
     func testMessageIdInUseCountsAsSent() async throws {
         let t = ScriptedTransport()
-        t.replies = [.status(409, #"{"error":"dup","code":"messageIdInUse"}"#)]
+        t.replies = [.status(409, #"{"error":"This message ID is already in use. Send this as a new message."}"#)]
         let o = make(t)
         try await o.enqueue(msg(), attachments: [])
         await o.flush()
@@ -267,7 +267,7 @@ final class OutboxTests: XCTestCase {
         let local = dir.appendingPathComponent("a.txt")
         try Data("hi".utf8).write(to: local)
         let t = ScriptedTransport()
-        t.replies = [.status(409, #"{"error":"dup","code":"messageIdInUse"}"#)]
+        t.replies = [.status(409, #"{"error":"This message ID is already in use. Send this as a new message."}"#)]
         let o = make(t)
         try await o.enqueue(msg(), attachments: [PendingAttachment(fileName: "a.txt", mimeType: "text/plain", localPath: local.path, uploadedId: "art1")])
         await o.flush()

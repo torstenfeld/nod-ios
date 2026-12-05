@@ -108,7 +108,9 @@ public actor Outbox {
             try remove(id)
             Self.deleteFiles(item)
             return true
-        } catch NodError.conflict(let code, let reason) where (code + reason).contains("messageIdInUse") {
+        } catch NodError.conflict(let code, let reason)
+            // The server sends no code for this, only the text (thread.ts messageIdInUse).
+            where code == "messageIdInUse" || reason.localizedCaseInsensitiveContains("already in use") {
             guard (try? remove(id)) != nil else { return false }
             Self.deleteFiles(item)
             return true
