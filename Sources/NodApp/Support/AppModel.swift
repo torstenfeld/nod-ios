@@ -73,15 +73,15 @@ final class AppModel: ObservableObject {
     func signOut() async {
         pause()
         Keychain.delete()
-        await wipeLocalData()
+        // Signed out before the (awaited) wipe, so nothing reconnects or loads with the old config meanwhile.
         config = nil
         client = nil
-        outbox = nil
         approvals = nil
         reauthNotice = nil
         snapshot = .empty()
         hasEarlier = false
         connection = .connecting
+        await wipeLocalData()
     }
 
     /// Unsent messages, staged attachments, the web access cookie and cached images must not reach another
