@@ -1,0 +1,26 @@
+#!/bin/bash
+# Blocks commits that would publish secrets or private infrastructure details.
+# Enable once per clone: git config core.hooksPath scripts/hooks
+# Optional private patterns (one extended regex per line) live outside the repo in ~/.config/nod-ios/denylist.txt.
+set -uo pipefail
+fail=0
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --no-banner --redact >/dev/null 2>&1 || { echo "pre-commit: gitleaks found a possible secret (run: gitleaks git --staged)"; fail=1; }
+else
+  echo "pre-commit: gitleaks not installed, skipping secret scan" >&2
+fi
+
+list="${NOD_DENYLIST:-$HOME/.config/nod-ios/denylist.txt}"
+if [ -f "$list" ]; then
+  added=$(git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++')
+  while IFS= read -r pattern; do
+    [ -z "$pattern" ] && continue
+    if printf '%s\n' "$added" | grep -q -E -- "$pattern"; then
+      echo "pre-commit: staged change matches a private pattern from $list"
+      fail=1
+    fi
+  done < <(tr -d '\r' < "$list")
+fi
+
+exit $fail

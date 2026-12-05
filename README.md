@@ -42,7 +42,7 @@ The privacy policy for the TestFlight build is in [PRIVACY.md](PRIVACY.md) (Germ
 | `Sources/NodShare/` | Share extension. |
 | `Sources/NodWidget/` | Widget. |
 | `scripts/` | Build, signing and release helpers. |
-| `docs/` | Design notes, decision logs and reviews. |
+| `docs/` | Notes on the Nod API and on building from WSL. |
 
 ## Building
 
@@ -87,6 +87,8 @@ Personal project, distributed to a small group through TestFlight. Expect rough 
 ## Contributing
 
 Issues and pull requests are welcome. Please run the NodKit tests before opening a pull request.
+
+A pre-commit hook in `scripts/hooks` runs gitleaks on staged changes. Enable it with `git config core.hooksPath scripts/hooks`.
 
 ## License
 

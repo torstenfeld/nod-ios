@@ -21,3 +21,8 @@ xcuserdata/
 .env
 .env.*
 *.json.new
+# Internal working notes live outside this repository
+docs/superpowers/
+docs/reviews/
+docs/decisions-*.md
+docs/MORNING.md
