@@ -32,7 +32,11 @@ for p in "$REMOTE" ${IMAGE:+"$IMAGE"}; do
 done
 SSH=/mnt/c/Windows/System32/OpenSSH/ssh.exe
 BUILD=$(date -u +%Y%m%d%H%M)
-UPLOAD=1; [ "${1:-}" = "--no-upload" ] && UPLOAD=0
+case "${1:-}" in
+  "") UPLOAD=1 ;;
+  --no-upload) UPLOAD=0 ;;
+  *) echo "usage: $0 [--no-upload]"; exit 2 ;;
+esac
 mac() { "$SSH" -o BatchMode=yes "$MAC" "$@"; }
 # One run at a time: runs share the remote tree, export options and the GUI launcher.
 mkdir -p ~/.cache; exec 9>~/.cache/nod-testflight.lock; flock -n 9 || { echo "another TestFlight run is active"; exit 1; }
