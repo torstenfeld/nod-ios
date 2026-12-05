@@ -34,7 +34,7 @@ struct PrivacySettingsView: View {
                 }
             } footer: {
                 Text(CrashReporter.configured
-                     ? "Absturzberichte und Ladezeiten von Chat, Geplant und Web-Seiten gehen an Sentry (EU). Sie enthalten keine Nachrichten, keine Adressen, keine Inhalte und keine Nutzerkennung."
+                     ? "Absturzberichte und Ladezeiten von Chat, Geplant und Web-Seiten gehen an Sentry (EU). Sie enthalten keine Nachrichten, keine Adressen und keine Inhalte. Absturzberichte werden vor dem Senden von Nutzerkennungen befreit."
                      : "Nicht konfiguriert in diesem Build.")
             }
         }

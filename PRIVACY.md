@@ -55,7 +55,7 @@ Keine Werbung, keine Weitergabe an Dritte zu Werbezwecken, keine Statistik ohne 
 
 ## Deine Rechte
 
-Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Beschwerde bei einer Aufsichtsbehörde. Sentry-Daten sind keiner Person zugeordnet, die Nutzungsstatistik nur einer zufälligen Kennung, die du nicht einsehen kannst; Anfragen können wir deshalb in der Regel nicht zuordnen (Art. 11 DSGVO). Der Widerruf löscht die Kennung auf deinem Gerät; Daten auf dem Server werden spätestens nach 24 Monaten gelöscht. Für deine Anliegen schreib an nodios@faradejo.com.
+Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Beschwerde bei einer Aufsichtsbehörde. Sentry-Daten enthalten keinen Namen und kein Konto, die Nutzungsstatistik nur einer zufälligen Kennung, die du nicht einsehen kannst; Anfragen können wir deshalb in der Regel nicht zuordnen (Art. 11 DSGVO). Der Widerruf löscht die Kennung auf deinem Gerät; Daten auf dem Server werden spätestens nach 24 Monaten gelöscht. Für deine Anliegen schreib an nodios@faradejo.com.
 
 ## Kontakt
 
@@ -99,6 +99,10 @@ The IP address is used only for the approximate location and is not stored in th
 
 The share extension sends shared content only to your Nod server. It uses the same server address and token as the app, shared through this device's keychain. Neither the share extension nor the widget sends crash, performance or statistics data.
 
+## What does not happen
+
+No ads, no sharing with third parties for advertising, no statistics without your consent, no ad tracking, no access to device location (GPS), no contacts, no camera. Photos and files only when you pick an attachment yourself.
+
 ## Your rights
 
-Access, rectification, erasure, restriction, objection and a complaint to a supervisory authority. Sentry data is not assigned to a person; usage statistics are linked only to a random identifier you cannot view, so we usually cannot match requests (Art. 11 GDPR). Withdrawal deletes the identifier on your device; server data is deleted after 24 months at the latest. Contact: nodios@faradejo.com
+Access, rectification, erasure, restriction, objection and a complaint to a supervisory authority. Sentry data contains no name and no account; usage statistics are linked only to a random identifier you cannot view, so we usually cannot match requests (Art. 11 GDPR). Withdrawal deletes the identifier on your device; server data is deleted after 24 months at the latest. Contact: nodios@faradejo.com
