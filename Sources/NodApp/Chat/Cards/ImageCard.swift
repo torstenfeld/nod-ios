@@ -23,7 +23,8 @@ struct ArtifactImage: View {
     @State private var failed = false
 
     /// Rows are rebuilt while scrolling (LazyVStack); without a cache every image would load again.
-    private static let cache = NSCache<NSString, UIImage>()
+    /// Emptied on sign-out and server switch.
+    static let cache = NSCache<NSString, UIImage>()
 
     private var image: UIImage? { loaded ?? Self.cache.object(forKey: artifactId as NSString) }
 

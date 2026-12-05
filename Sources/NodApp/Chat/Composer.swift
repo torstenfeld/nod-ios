@@ -157,6 +157,10 @@ struct Composer: View {
         let file = dir.appendingPathComponent("\(UUID().uuidString)-\(name)")
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var staging = dir
+            try? staging.setResourceValues(values)
             try data.write(to: file, options: .atomic)
             attachments.append(PendingAttachment(fileName: name, mimeType: mimeType, localPath: file.path))
             notice = nil

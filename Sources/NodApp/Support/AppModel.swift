@@ -1,6 +1,7 @@
 import Foundation
 import NodKit
 import SwiftUI
+import WebKit
 
 enum ConnectionState: Equatable {
     case connecting, live, offline(String)
@@ -61,7 +62,7 @@ final class AppModel: ObservableObject {
         let state = try await probe.state()
         try Keychain.save(config)
         pause()
-        if let old = self.config, old.baseURL != config.baseURL { await wipeOutbox() }
+        if let old = self.config, old.baseURL != config.baseURL { await wipeLocalData() }
         use(config)
         reauthNotice = nil
         snapshot = ChatReducer.apply(state: state, to: .empty())
@@ -72,7 +73,7 @@ final class AppModel: ObservableObject {
     func signOut() async {
         pause()
         Keychain.delete()
-        await wipeOutbox()
+        await wipeLocalData()
         config = nil
         client = nil
         outbox = nil
@@ -83,16 +84,18 @@ final class AppModel: ObservableObject {
         connection = .connecting
     }
 
-    /// Unsent messages and their staged attachments must not reach another server or outlive a sign-out.
-    private func wipeOutbox() async {
-        let staged = (await outbox?.items.flatMap { $0.attachments.map(\.localPath) } ?? [])
-            + unsaved.flatMap { $0.attachments.map(\.localPath) }
+    /// Unsent messages, staged attachments, the web access cookie and cached images must not reach another
+    /// server or outlive a sign-out. Awaited before the new config is used, so the new cookie is not removed.
+    private func wipeLocalData() async {
         unsaved = []
         outbox = nil
         let fm = FileManager.default
-        for path in staged { try? fm.removeItem(atPath: path) }
+        try? fm.removeItem(at: Self.stagingDirectory)
         try? fm.removeItem(at: Self.outboxURL)
         try? fm.removeItem(at: Self.outboxURL.appendingPathExtension("corrupt"))
+        ArtifactImage.cache.removeAllObjects()
+        await WKWebsiteDataStore.default().removeData(
+            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
     }
 
     private func use(_ config: ServerConfig) {
