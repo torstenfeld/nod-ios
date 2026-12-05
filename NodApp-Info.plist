@@ -29,7 +29,7 @@
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Nod iOS braucht das Mikrofon für den Sprachmodus und Sprachnachrichten.</string>
+    <string>Nod iOS braucht das Mikrofon für den Sprachmodus.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Nod iOS wandelt deine Sprache auf dem Gerät in Text um, damit du mit Nod sprechen kannst.</string>
     <key>NSFaceIDUsageDescription</key>
