@@ -20,7 +20,10 @@ struct RootView: View {
         }
         .task { model.resume() }
         .sheet(isPresented: Binding(
-            get: { model.config != nil && model.analyticsConsent == .unknown && model.analytics.needsConsent },
+            get: {
+                !model.keychainLocked && model.config != nil && model.reauthNotice == nil && !voice.open
+                    && model.analyticsConsent == .unknown && model.analytics.needsConsent
+            },
             set: { _ in })) { AnalyticsConsentView() }
         // nodios://voice: Shortcuts "Open URL" for the Action Button (xtool builds carry no App Intents metadata).
         .onOpenURL { url in

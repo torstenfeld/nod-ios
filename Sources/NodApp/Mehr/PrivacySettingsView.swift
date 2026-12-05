@@ -5,7 +5,7 @@ struct PrivacySettingsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var crashReports = CrashReporter.enabled
     @State private var testSent = false
-    private let config = TelemetryConfig(info: Bundle.main.infoDictionary)
+    private let config = AppTelemetry.config
 
     var body: some View {
         List {
@@ -34,7 +34,7 @@ struct PrivacySettingsView: View {
                 }
             } footer: {
                 Text(CrashReporter.configured
-                     ? "Absturzberichte enthalten keine Nachrichten, keine Server-Adresse und keine Nutzer-ID."
+                     ? "Absturzberichte gehen an Sentry. Sie enthalten keine Nachrichten, keine Server-Adresse und keine Nutzer-ID; für die Absturzstatistik nutzt Sentry eine zufällige Installationskennung."
                      : "Nicht konfiguriert in diesem Build.")
             }
         }

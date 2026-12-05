@@ -42,6 +42,7 @@ enum CrashReporter {
             options.beforeSend = { event in
                 guard CrashReporter.enabled else { return nil }
                 event.request = nil
+                event.user = nil
                 return event
             }
         }

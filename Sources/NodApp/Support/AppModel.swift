@@ -40,11 +40,10 @@ final class AppModel: ObservableObject {
     private static var outboxURL: URL { AppGroup.directory.appendingPathComponent("outbox.json") }
 
     init() {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let telemetry = TelemetryConfig(info: info)
+        let telemetry = AppTelemetry.config
         analytics = Analytics(config: telemetry, store: UserDefaultsConsentStore(), globals: [
-            "app_version": .string(info["CFBundleShortVersionString"] as? String ?? "?"),
-            "build": .string(info["CFBundleVersion"] as? String ?? "?"),
+            "app_version": .string(AppTelemetry.version),
+            "build": .string(AppTelemetry.build),
             "os_version": .string(UIDevice.current.systemVersion),
             "env": .string(telemetry.environment),
         ])
