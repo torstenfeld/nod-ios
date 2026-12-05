@@ -1,7 +1,6 @@
 import Foundation
 import ImageIO
 import NodKit
-import Security
 import UniformTypeIdentifiers
 import UIKit
 
@@ -256,34 +255,21 @@ struct ShareError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// xtool signs app and extension with separate keychain groups (no app group with an API key),
-/// so the extension keeps its own copy of URL + token, entered once in the share sheet.
+/// Reads the keychain group shared with the app first, then the extension's own copy from before it.
+/// Without the shared group (e.g. xtool dev builds) the token is entered once in the share sheet.
 enum ShareKeychain {
-    private static var base: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "de.torstenfeld.nodios.server",
-         kSecAttrAccount as String: "config"]
-    }
+    private static let store = KeychainStore(
+        sharedGroup: KeychainGroup.resolve(Bundle.main.object(forInfoDictionaryKey: "NodKeychainGroup") as? String))
 
     static func load() -> ServerConfig? {
-        var q = base
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return try? JSONDecoder().decode(ServerConfig.self, from: data)
+        (try? store.load()).flatMap { try? JSONDecoder().decode(ServerConfig.self, from: $0) }
     }
 
     static func save(_ config: ServerConfig) throws {
-        delete()
-        var q = base
-        q[kSecValueData as String] = try JSONEncoder().encode(config)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(q as CFDictionary, nil)
-        guard status == errSecSuccess else { throw ShareError("Token konnte nicht gespeichert werden (OSStatus \(status))") }
+        try store.save(JSONEncoder().encode(config))
     }
 
     static func delete() {
-        SecItemDelete(base as CFDictionary)
+        store.deleteAll()
     }
 }
