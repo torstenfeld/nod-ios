@@ -1,0 +1,14 @@
+{
+  "speechVoice": null,
+  "speechReply": "auto",
+  "notificationRule": "Notify me about important updates.",
+  "rules": "Keep answers short.",
+  "timeZone": "Europe/Berlin",
+  "locale": null,
+  "hourCycle": "auto",
+  "quietHoursEnabled": true,
+  "quietStart": "22:00",
+  "quietEnd": "07:00",
+  "proactivePaused": true,
+  "localFilesEnabled": false
+}

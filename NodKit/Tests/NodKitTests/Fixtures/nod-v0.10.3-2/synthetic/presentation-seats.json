@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "title": "Synthetic seats",
+  "sources": [],
+  "type": "seats",
+  "sections": [
+    {
+      "id": "s1",
+      "name": "Economy",
+      "rows": [
+        {
+          "label": "1",
+          "groups": [
+            [
+              {
+                "label": "1A",
+                "status": "available"
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

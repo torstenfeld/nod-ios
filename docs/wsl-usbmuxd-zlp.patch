@@ -1,0 +1,23 @@
+--- a/src/device.c
++++ b/src/device.c
+@@ -504,7 +504,19 @@
+ 			connection_teardown(conn);
+ 			return;
+ 		}
+-		res = send_tcp(conn, TH_ACK, conn->ob_buf, size);
++		/* usbip drops zero-length packets, so a mux packet whose total length is a
++		 * multiple of the USB max packet size is never terminated and the device
++		 * merges it with the next one. Split off the last byte to avoid that. */
++		int hdrs = ((conn->dev->version < 2) ? 8 : (int)sizeof(struct mux_header)) + (int)sizeof(struct tcphdr);
++		if(size > 1 && ((hdrs + size) % 512) == 0) {
++			res = send_tcp(conn, TH_ACK, conn->ob_buf, size - 1);
++			if(res >= 0) {
++				conn->tx_seq += size - 1;
++				res = send_tcp(conn, TH_ACK, conn->ob_buf + size - 1, 1);
++				size = 1;
++			}
++		} else
++			res = send_tcp(conn, TH_ACK, conn->ob_buf, size);
+ 		if(res < 0) {
+ 			connection_teardown(conn);
+ 			return;

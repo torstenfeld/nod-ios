@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "title": "Synthetic compare",
+  "sources": [],
+  "type": "compare",
+  "columns": [
+    "A",
+    "B"
+  ],
+  "rows": [
+    {
+      "label": "Price",
+      "values": [
+        "1",
+        "2"
+      ]
+    }
+  ]
+}

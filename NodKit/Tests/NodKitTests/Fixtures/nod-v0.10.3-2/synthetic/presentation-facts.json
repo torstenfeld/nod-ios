@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "title": "Synthetic facts",
+  "sources": [],
+  "type": "facts",
+  "status": {
+    "label": "Confirmed",
+    "tone": "done"
+  },
+  "reference": {
+    "label": "Ref",
+    "value": "ABC123"
+  },
+  "stats": [
+    {
+      "label": "Total",
+      "value": "\u20ac10"
+    }
+  ],
+  "items": [
+    {
+      "label": "Label",
+      "value": "Value",
+      "strong": true,
+      "copy": true
+    }
+  ],
+  "action": {
+    "label": "Open",
+    "url": "/tasks"
+  }
+}

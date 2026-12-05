@@ -1,0 +1,14 @@
+{
+  "id": "aaaaaaaa-0000-4000-8000-000000000002",
+  "role": "assistant",
+  "text": "Look at this",
+  "turnId": null,
+  "createdAt": "2026-12-04T10:00:00.000Z",
+  "attachments": [],
+  "presentation": {
+    "version": 1,
+    "type": "hologram",
+    "title": "Future",
+    "sources": []
+  }
+}

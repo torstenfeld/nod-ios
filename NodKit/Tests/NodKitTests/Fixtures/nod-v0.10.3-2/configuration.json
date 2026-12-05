@@ -1,0 +1,14 @@
+{
+  "provider": "anthropic",
+  "model": "claude-sonnet-4-5",
+  "llmReady": true,
+  "modelReconnect": false,
+  "integrationsReady": true,
+  "conversationResetEnabled": false,
+  "modelAlternative": {
+    "connectionId": "4dc5277a-0d81-42ea-a19e-6a8659dd9b77",
+    "modelId": "gpt-5-mini",
+    "effort": "medium",
+    "label": "Example label 1"
+  }
+}

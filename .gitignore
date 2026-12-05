@@ -1,5 +1,9 @@
-﻿.superpowers/
+.superpowers/
 .build/
 *.ipa
 .env
-
+NodKit/.build/
+Fixtures/**/raw/
+/xtool/
+.swiftpm/
+.bsp/

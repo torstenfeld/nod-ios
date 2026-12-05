@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "title": "Synthetic items",
+  "sources": [],
+  "type": "items",
+  "pick": {
+    "question": "Which?"
+  },
+  "items": [
+    {
+      "title": "One",
+      "sub": "first",
+      "badge": "Top pick",
+      "tags": [
+        "a"
+      ],
+      "value": "\u20ac5",
+      "facts": [
+        {
+          "label": "Label",
+          "value": "Value"
+        }
+      ]
+    },
+    {
+      "title": "Two"
+    }
+  ]
+}

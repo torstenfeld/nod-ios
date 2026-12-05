@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "title": "Synthetic schedule",
+  "sources": [],
+  "type": "schedule",
+  "items": [
+    {
+      "day": "Sat",
+      "start": "10:00",
+      "end": "11:00",
+      "title": "Run",
+      "clash": false
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "title": "Synthetic map",
+  "sources": [],
+  "type": "map",
+  "places": [
+    {
+      "id": "p1",
+      "name": "Spot",
+      "latitude": 52.5,
+      "longitude": 13.4
+    }
+  ]
+}

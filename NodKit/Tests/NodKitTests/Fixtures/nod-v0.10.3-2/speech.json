@@ -1,0 +1,15 @@
+{
+  "transcription": false,
+  "synthesis": false,
+  "voices": [],
+  "speechVoice": null,
+  "defaultVoice": "local:af_heart",
+  "speechReply": "auto",
+  "local": {
+    "state": "not_downloaded"
+  },
+  "localInput": {
+    "state": "not_downloaded"
+  },
+  "transcriptionFormat": "wav"
+}

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>de</string>
+    <key>CFBundleDisplayName</key>
+    <string>Nod iOS</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>de.torstenfeld.nodios</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>nodios</string>
+            </array>
+        </dict>
+    </array>
+    <key>INAlternativeAppNames</key>
+    <array>
+        <dict>
+            <key>INAlternativeAppName</key>
+            <string>Nod</string>
+        </dict>
+    </array>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Nod iOS braucht das Mikrofon für den Sprachmodus und Sprachnachrichten.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Nod iOS wandelt deine Sprache auf dem Gerät in Text um, damit du mit Nod sprechen kannst.</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Face ID schützt den Vault sowie das Anzeigen und Ändern deines Nod-Tokens.</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>audio</string>
+    </array>
+    <key>NodAppGroup</key>
+    <string>group.de.torstenfeld.nodios</string>
+</dict>
+</plist>
