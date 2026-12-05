@@ -11,7 +11,7 @@ enum ConnectionState: Equatable {
 /// `ObservableObject` instead of `@Observable` because the deployment target is iOS 16.
 @MainActor
 final class AppModel: ObservableObject {
-    static let defaultURL = "https://nod.example.ts.net"
+    static let defaultURL = ""
 
     @Published private(set) var config: ServerConfig?
     @Published private(set) var snapshot = ChatSnapshot.empty()

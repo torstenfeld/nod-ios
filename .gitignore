@@ -7,3 +7,17 @@ Fixtures/**/raw/
 /xtool/
 .swiftpm/
 .bsp/
+# Signing material, build products and local tool state
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+*.xcarchive/
+*.dSYM/
+DerivedData/
+xcuserdata/
+.bsp/
+.claude/
+.env
+.env.*
+*.json.new
