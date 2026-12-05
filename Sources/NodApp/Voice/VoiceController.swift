@@ -62,6 +62,8 @@ final class VoiceController: ObservableObject {
     /// Start listening once the spoken notice (not a VoiceLoop speak) has finished.
     private var listenAfterNote = false
     private var noteAt = Date()
+    private var startedAt = Date()
+    private var turns = 0
 
     init(model: AppModel, autostart: Bool) {
         self.model = model
@@ -99,6 +101,8 @@ final class VoiceController: ObservableObject {
             return
         }
         running = true
+        startedAt = Date()
+        turns = 0
         model.voiceActive = true
         recognizer.onEvent = { [weak self] in self?.recognized($0) }
         recognizer.onLevel = { [weak self] in self?.level = $0 }
@@ -135,6 +139,7 @@ final class VoiceController: ObservableObject {
         audioEpoch += 1
         guard running else { return }
         running = false
+        model.analytics.track(.voiceSessionEnded(durationSeconds: Int(Date().timeIntervalSince(startedAt).rounded()), turns: turns))
         feed(.stop)
         speaker.stop()
         recognizer.stopEngine()
@@ -300,7 +305,7 @@ final class VoiceController: ObservableObject {
     }
 
     private func send(_ text: String) {
-        guard let id = model.send(text: text) else { return feed(.sendFailed("Nicht verbunden")) }
+        guard let id = model.send(text: text, source: .voice) else { return feed(.sendFailed("Nicht verbunden")) }
         // Queued in the outbox; it goes out on reconnect, its reply then shows in the chat only.
         if case .offline = model.connection { return feed(.sendFailed(Self.offlineNote)) }
         sentId = id
@@ -326,7 +331,7 @@ final class VoiceController: ObservableObject {
         replyWatch = watch
         switch decision {
         case .wait: break
-        case .deliver(let reply): feed(reply)
+        case .deliver(let reply): turns += 1; feed(reply)
         case .timedOut: feed(.sendFailed(Self.noReplyNote))
         }
     }

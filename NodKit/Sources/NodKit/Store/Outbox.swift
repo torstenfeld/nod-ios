@@ -47,10 +47,12 @@ public actor Outbox {
     private let client: NodClient
     private var stored: [OutboxItem] = []
     private var flushing = false
+    private let onFailure: (@Sendable (Error) -> Void)?
 
-    public init(fileURL: URL, client: NodClient) {
+    public init(fileURL: URL, client: NodClient, onFailure: (@Sendable (Error) -> Void)? = nil) {
         self.fileURL = fileURL
         self.client = client
+        self.onFailure = onFailure
         stored = (try? Self.load(fileURL)) ?? []
     }
 
@@ -126,6 +128,7 @@ public actor Outbox {
             case is CocoaError, is DecodingError, is EncodingError:
                 return false
             default:
+                onFailure?(error)
                 return (try? update(id) { $0.status = .failed(ApprovalSender.reason(error)) }) != nil
             }
         }

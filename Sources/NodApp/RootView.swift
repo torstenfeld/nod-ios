@@ -28,9 +28,15 @@ struct RootView: View {
         // nodios://voice: Shortcuts "Open URL" for the Action Button (xtool builds carry no App Intents metadata).
         .onOpenURL { url in
             // nodios://chat and nodios://geplant: home-screen widget.
+            if url.scheme == "nodios" {
+                model.analytics.track(.deeplinkOpened(target: .init(rawValue: url.host ?? "") ?? .other))
+            }
             if url.scheme == "nodios", let host = url.host, ["chat", "geplant"].contains(host) { tab = host }
             guard url.scheme == "nodios", url.host == "voice", model.config != nil else { return }
             voice.show(autostart: UserDefaults.standard.bool(forKey: "voice.autostartFromLink"))
+        }
+        .onChange(of: tab) { tab in
+            if let t = AnalyticsEvent.Tab(rawValue: tab) { model.analytics.track(.tabViewed(t)) }
         }
         .onChange(of: scenePhase) { phase in
             // Only .background pauses: Face ID and Control Center make the scene .inactive.

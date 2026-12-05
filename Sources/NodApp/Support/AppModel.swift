@@ -49,6 +49,7 @@ final class AppModel: ObservableObject {
         ])
         analyticsConsent = analytics.consent
         loadConfig()
+        analytics.track(.appOpened)
     }
 
     private func loadConfig() {
@@ -84,6 +85,7 @@ final class AppModel: ObservableObject {
         reauthNotice = nil
         snapshot = ChatReducer.apply(state: state, to: .empty())
         hasEarlier = state.hasEarlierMessages
+        analytics.track(.onboardingCompleted)
         connect()
     }
 
@@ -119,7 +121,9 @@ final class AppModel: ObservableObject {
         let client = NodClient(config: config)
         self.config = config
         self.client = client
-        outbox = Outbox(fileURL: Self.outboxURL, client: client)
+        outbox = Outbox(fileURL: Self.outboxURL, client: client) { [analytics] in
+            analytics.track(.sendFailed(.init(error: $0)))
+        }
         approvals = ApprovalSender(client: client)
     }
 
@@ -215,10 +219,11 @@ final class AppModel: ObservableObject {
 
     /// Returns the clientMessageId (the stored message's id, lowercased), nil when nothing was queued.
     @discardableResult
-    func send(text: String, attachments: [PendingAttachment] = []) -> UUID? {
+    func send(text: String, attachments: [PendingAttachment] = [], source: AnalyticsEvent.MessageSource = .text) -> UUID? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let outbox, !snapshot.threadId.isEmpty, !text.isEmpty || !attachments.isEmpty else { return nil }
         let message = OutgoingMessage(threadId: snapshot.threadId, text: text)
+        analytics.track(.messageSent(source: source, attachments: attachments.count))
         Task {
             do {
                 try await outbox.enqueue(message, attachments: attachments)
@@ -238,6 +243,7 @@ final class AppModel: ObservableObject {
     func answer(_ message: Message, approved: Bool) async -> ApprovalResult {
         guard let approvals else { return .failed("Nicht verbunden") }
         let result = await approvals.answer(message: message, approved: approved, threadId: snapshot.threadId)
+        analytics.track(.approvalAnswered(approved: approved, ok: result == .sent))
         try? await refresh()
         return result
     }

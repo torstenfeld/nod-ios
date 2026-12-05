@@ -53,3 +53,15 @@ public enum AnalyticsEvent: Sendable, Equatable {
         }
     }
 }
+
+public extension AnalyticsEvent.SendFailure {
+    init(error: Error) {
+        switch error {
+        case NodError.unauthorized: self = .unauthorized
+        case NodError.http(let status, _) where status >= 500: self = .server
+        case let e as URLError where [.notConnectedToInternet, .networkConnectionLost, .timedOut,
+                                      .cannotConnectToHost, .cannotFindHost].contains(e.code): self = .offline
+        default: self = .other
+        }
+    }
+}

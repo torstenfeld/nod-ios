@@ -133,4 +133,16 @@ final class AnalyticsTests: XCTestCase {
         await a.track(.appOpened)?.value
         XCTAssertEqual(t.requests.count, 1)
     }
+
+    func testSendFailureFromError() {
+        typealias F = AnalyticsEvent.SendFailure
+        XCTAssertEqual(F(error: NodError.unauthorized), .unauthorized)
+        XCTAssertEqual(F(error: URLError(.notConnectedToInternet)), .offline)
+        XCTAssertEqual(F(error: URLError(.timedOut)), .offline)
+        XCTAssertEqual(F(error: URLError(.cannotFindHost)), .offline)
+        XCTAssertEqual(F(error: NodError.http(status: 503, reason: "x")), .server)
+        XCTAssertEqual(F(error: NodError.http(status: 400, reason: "x")), .other)
+        XCTAssertEqual(F(error: NodError.hostRejected), .other)
+        XCTAssertEqual(F(error: URLError(.badURL)), .other)
+    }
 }
